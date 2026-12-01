@@ -6,11 +6,9 @@
     Layout = null;
     ViewData["Title"] = "Discover People";
 
-    var currentUserId =
-        User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    var requests =
-        ViewBag.FriendRequests as IEnumerable<FriendRequest>
+    var requests = ViewBag.FriendRequests as IEnumerable<FriendRequest>
         ?? Enumerable.Empty<FriendRequest>();
 }
 
@@ -19,8 +17,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>Discover People - ThirdSpace</title>
 
@@ -33,6 +30,7 @@
 
 <body class="bg-black text-light">
 
+    <!-- HEADER -->
     <header class="navbar bg-dark border-bottom border-secondary px-4 py-2">
 
         <a asp-controller="Home"
@@ -45,12 +43,19 @@
 
         </a>
 
-        <span class="text-info fw-semibold">
-            <i class="bi bi-compass me-2"></i>
-            Explore
-        </span>
+        <div class="d-flex align-items-center gap-4">
+
+            <span class="text-info fw-semibold">
+                <i class="bi bi-compass me-2"></i>
+                Explore
+            </span>
+
+            @await Component.InvokeAsync("Notifications")
+
+        </div>
 
     </header>
+
 
     <div class="container-fluid px-0">
 
@@ -101,6 +106,7 @@
 
             </aside>
 
+
             <!-- MAIN CONTENT -->
             <main class="col-md-9 col-lg-10 p-3 p-lg-4">
 
@@ -111,13 +117,13 @@
                     </h2>
 
                     <p class="text-secondary">
-                        Find new people and build connections
-                        on ThirdSpace.
+                        Find new people and build connections on ThirdSpace.
                     </p>
 
                 </div>
 
-                <!-- SEARCH USERS -->
+
+                <!-- SEARCH -->
                 <div class="mb-4">
 
                     <div class="input-group">
@@ -142,6 +148,7 @@
                     </div>
 
                 </div>
+
 
                 <!-- EXPLORE TABS -->
                 <ul class="nav nav-pills gap-2 mb-4">
@@ -187,7 +194,8 @@
 
                 </ul>
 
-                <!-- SUCCESS / ERROR MESSAGES -->
+
+                <!-- SERVER MESSAGES -->
                 @if (TempData["Error"] != null)
                 {
                     <div class="alert alert-danger">
@@ -202,151 +210,226 @@
                     </div>
                 }
 
+
+                <!-- AJAX MESSAGE -->
                 <div id="requestMessage"
                      class="alert d-none"
                      role="status"
                      aria-live="polite">
                 </div>
 
-                <!-- REGISTERED USERS -->
-                <section>
 
-                    <h5 class="fw-semibold mb-3">
-                        People on ThirdSpace
-                    </h5>
+                <!-- LIVE PEOPLE CONTENT -->
+                <div id="peopleContent">
 
-                    <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"
-                         id="peopleList">
+                    <!-- SUGGESTED USERS -->
+                    <div id="suggestedUsersSection">
 
-                        @foreach (var person in Model)
-                        {
-                            var existingRequest = requests
-                            .FirstOrDefault(r =>
-                            (r.SenderId == currentUserId &&
-                            r.ReceiverId == person.Id) ||
-                            (r.ReceiverId == currentUserId &&
-                            r.SenderId == person.Id));
+                        @await Component.InvokeAsync(
+                        "SuggestedUsers",
+                                                new { count = 5 })
 
-                            bool sentByMe =
-                            existingRequest != null &&
-                            existingRequest.SenderId == currentUserId;
+                    </div>
 
-                            <div class="col person-card"
-                                 data-username="@(person.UserName ?? "")">
 
-                                <div class="card bg-dark border-secondary rounded-4 h-100">
+                    <!-- REGISTERED USERS -->
+                    <section id="registeredUsersSection">
 
-                                    <div class="card-body p-4 d-flex flex-column">
+                        <h5 class="fw-semibold mb-3">
+                            People on ThirdSpace
+                        </h5>
 
-                                        <div class="d-flex align-items-center gap-3 mb-3">
+                        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"
+                             id="peopleList">
 
-                                            <i class="bi bi-person-circle fs-1 text-info"></i>
+                            @foreach (var person in Model)
+                            {
+                                var existingRequest =
+                                requests.FirstOrDefault(r =>
+                                (r.SenderId == currentUserId &&
+                                r.ReceiverId == person.Id) ||
+                                (r.ReceiverId == currentUserId &&
+                                r.SenderId == person.Id));
 
-                                            <div class="flex-grow-1">
+                                bool sentByMe =
+                                existingRequest != null &&
+                                existingRequest.SenderId == currentUserId;
 
-                                                <h5 class="fw-semibold mb-1 text-break">
-                                                    @(person.UserName ?? "ThirdSpace User")
-                                                </h5>
+                                <div class="col person-card"
+                                     data-username="@(person.UserName ?? "")"
+                                     data-user-id="@person.Id">
 
-                                                <span class="text-secondary small">
-                                                    ThirdSpace Member
-                                                </span>
+                                    <div class="card bg-dark border-secondary rounded-4 h-100">
+
+                                        <div class="card-body p-4 d-flex flex-column">
+
+                                            <div class="d-flex align-items-center gap-3 mb-3">
+
+                                                <i class="bi bi-person-circle fs-1 text-info"></i>
+
+                                                <div class="flex-grow-1">
+
+                                                    <h5 class="fw-semibold mb-1 text-break">
+                                                        @(person.UserName ?? "ThirdSpace User")
+                                                    </h5>
+
+                                                    <span class="text-secondary small">
+                                                        ThirdSpace Member
+                                                    </span>
+
+                                                </div>
 
                                             </div>
 
-                                        </div>
 
-                                        @if (!string.IsNullOrWhiteSpace(person.Bio))
-                                        {
-                                            <p class="text-secondary small mb-3">
-                                                @person.Bio
-                                            </p>
-                                        }
-
-                                        <div class="mt-auto">
-
-                                            @if (existingRequest == null)
+                                            @if (!string.IsNullOrWhiteSpace(person.Bio))
                                             {
-                                                <!-- AJAX ADD FRIEND FORM -->
-                                                <form class="sendRequestForm"
-                                                      asp-controller="Explore"
-                                                      asp-action="SendRequest"
-                                                      method="post">
-
-                                                    @Html.AntiForgeryToken()
-
-                                                    <input type="hidden"
-                                                           name="receiverId"
-                                                           value="@person.Id" />
-
-                                                    <button type="submit"
-                                                            class="btn btn-info w-100 fw-semibold requestButton">
-
-                                                        <i class="bi bi-person-plus me-1"></i>
-                                                        Add Friend
-
-                                                    </button>
-
-                                                </form>
+                                                <p class="text-secondary small mb-3">
+                                                    @person.Bio
+                                                </p>
                                             }
-                                            else if (existingRequest.Status == "Pending")
-                                            {
-                                                if (sentByMe)
+
+
+                                            <div class="mt-auto relationship-container">
+
+                                                @if (existingRequest == null ||
+                                                                                            existingRequest.Status == "Rejected")
                                                 {
-                                                    <button type="button"
-                                                            class="btn btn-outline-secondary w-100"
-                                                            disabled>
+                                                    <!-- SEND REQUEST -->
+                                                    <form class="sendRequestForm"
+                                                          asp-controller="Explore"
+                                                          asp-action="SendRequest"
+                                                          method="post">
 
-                                                        <i class="bi bi-clock me-1"></i>
-                                                        Request Sent
+                                                        @Html.AntiForgeryToken()
 
-                                                    </button>
+                                                        <input type="hidden"
+                                                               name="receiverId"
+                                                               value="@person.Id" />
+
+                                                        <button type="submit"
+                                                                class="btn btn-info w-100 fw-semibold requestButton">
+
+                                                            <i class="bi bi-person-plus me-1"></i>
+                                                            Send Request
+
+                                                        </button>
+
+                                                    </form>
+                                                }
+                                                else if (existingRequest.Status == "Pending")
+                                                {
+                                                    if (sentByMe)
+                                                    {
+                                                        <!-- CANCEL REQUEST -->
+                                                        <form class="sendRequestForm"
+                                                              asp-controller="Explore"
+                                                              asp-action="CancelRequest"
+                                                              method="post">
+
+                                                            @Html.AntiForgeryToken()
+
+                                                            <input type="hidden"
+                                                                   name="receiverId"
+                                                                   value="@person.Id" />
+
+                                                            <button type="submit"
+                                                                    class="btn btn-outline-danger w-100 requestButton">
+
+                                                                <i class="bi bi-person-dash me-1"></i>
+                                                                Cancel Request
+
+                                                            </button>
+
+                                                        </form>
+                                                    }
+                                                    else
+                                                    {
+                                                        <!-- INCOMING REQUEST -->
+                                                        <a asp-controller="Explore"
+                                                           asp-action="FriendRequests"
+                                                           class="btn btn-outline-info w-100">
+
+                                                            <i class="bi bi-envelope me-1"></i>
+                                                            Respond to Request
+
+                                                        </a>
+                                                    }
+                                                }
+                                                else if (existingRequest.Status == "Accepted")
+                                                {
+                                                    <!-- FRIENDSHIP -->
+                                                    <div class="d-flex flex-column gap-2">
+
+                                                        <div class="text-success text-center small">
+
+                                                            <i class="bi bi-check-circle-fill me-1"></i>
+                                                            Friends
+
+                                                        </div>
+
+                                                        <form class="unfriendForm"
+                                                              asp-controller="Explore"
+                                                              asp-action="Unfriend"
+                                                              method="post">
+
+                                                            @Html.AntiForgeryToken()
+
+                                                            <input type="hidden"
+                                                                   name="friendId"
+                                                                   value="@person.Id" />
+
+                                                            <button type="submit"
+                                                                    class="btn btn-outline-danger w-100 relationshipButton">
+
+                                                                <i class="bi bi-person-dash me-1"></i>
+                                                                Unfriend
+
+                                                            </button>
+
+                                                        </form>
+
+                                                    </div>
                                                 }
                                                 else
                                                 {
-                                                    <a asp-controller="Explore"
-                                                       asp-action="FriendRequests"
-                                                       class="btn btn-outline-info w-100">
+                                                    <form class="sendRequestForm"
+                                                          asp-controller="Explore"
+                                                          asp-action="SendRequest"
+                                                          method="post">
 
-                                                        <i class="bi bi-envelope me-1"></i>
-                                                        Respond to Request
+                                                        @Html.AntiForgeryToken()
 
-                                                    </a>
+                                                        <input type="hidden"
+                                                               name="receiverId"
+                                                               value="@person.Id" />
+
+                                                        <button type="submit"
+                                                                class="btn btn-info w-100 fw-semibold requestButton">
+
+                                                            <i class="bi bi-person-plus me-1"></i>
+                                                            Send Request
+
+                                                        </button>
+
+                                                    </form>
                                                 }
-                                            }
-                                            else if (existingRequest.Status == "Accepted")
-                                            {
-                                                <button type="button"
-                                                        class="btn btn-outline-success w-100"
-                                                        disabled>
 
-                                                    <i class="bi bi-check-circle me-1"></i>
-                                                    Friends
-
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                <button type="button"
-                                                        class="btn btn-outline-secondary w-100"
-                                                        disabled>
-
-                                                    Request @existingRequest.Status
-
-                                                </button>
-                                            }
+                                            </div>
 
                                         </div>
 
                                     </div>
 
                                 </div>
+                            }
 
-                            </div>
-                        }
+                        </div>
 
-                    </div>
+                    </section>
 
+
+                    <!-- NO REGISTERED USERS -->
                     @if (!Model.Any())
                     {
                         <div class="card bg-dark border-secondary rounded-4">
@@ -368,6 +451,8 @@
                         </div>
                     }
 
+
+                    <!-- NO SEARCH RESULTS -->
                     <div id="noSearchResults"
                          class="card bg-dark border-secondary rounded-4 d-none">
 
@@ -383,7 +468,7 @@
 
                     </div>
 
-                </section>
+                </div>
 
             </main>
 
@@ -391,23 +476,111 @@
 
     </div>
 
-    <!-- BOOTSTRAP -->
+
+    <!-- PAGE CONFIGURATION -->
+    <div id="peopleConfig"
+         data-refresh-url="@Url.Action("DiscoverPeople", "Explore")"
+         data-hub-url="@Url.Content("~/notificationHub")"
+         class="d-none">
+    </div>
+
+
+    <!-- LIBRARIES -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- JQUERY -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
+
     <script>
+
         $(document).ready(function () {
 
-            // SEARCH USERS WITHOUT REFRESHING
+            const config = document.getElementById("peopleConfig");
+
+            const refreshUrl = config.dataset.refreshUrl;
+
+            const hubUrl = config.dataset.hubUrl;
+
+            let refreshing = false;
+
+            let refreshAgain = false;
+
+            let actionInProgress = false;
+
+
+            // DISPLAY SUCCESS OR ERROR
+            function showMessage(message, isSuccess) {
+
+                $("#requestMessage")
+                    .removeClass("d-none alert-success alert-danger")
+                    .addClass(
+                        isSuccess
+                            ? "alert-success"
+                            : "alert-danger"
+                    )
+                    .text(message);
+
+            }
+
+
+            // REMOVE DUPLICATE USERS
+            function removeDuplicates() {
+
+                const suggestedIds = new Set();
+
+                $(".suggested-person").each(function () {
+
+                    suggestedIds.add(
+                        $(this).attr("data-user-id")
+                    );
+
+                });
+
+                $("#peopleList .person-card").each(function () {
+
+                    const userId =
+                        $(this).attr("data-user-id");
+
+                    if (suggestedIds.has(userId)) {
+
+                        $(this).remove();
+
+                    }
+
+                });
+
+            }
+
+
+            // SEARCH USERS
             function searchUsers() {
 
                 const searchText = String(
                     $("#searchPeople").val() || ""
                 ).toLowerCase().trim();
 
-                let visibleCount = 0;
+                let suggestedCount = 0;
+
+                let registeredCount = 0;
+
+
+                $(".suggested-person").each(function () {
+
+                    const username = String(
+                        $(this).attr("data-username") || ""
+                    ).toLowerCase();
+
+                    const matches =
+                        username.includes(searchText);
+
+                    $(this).toggleClass("d-none", !matches);
+
+                    if (matches) {
+                        suggestedCount++;
+                    }
+
+                });
+
 
                 $(".person-card").each(function () {
 
@@ -415,130 +588,321 @@
                         $(this).attr("data-username") || ""
                     ).toLowerCase();
 
-                    const matches = username.includes(searchText);
+                    const matches =
+                        username.includes(searchText);
 
                     $(this).toggleClass("d-none", !matches);
 
                     if (matches) {
-                        visibleCount++;
+                        registeredCount++;
                     }
+
                 });
+
+
+                $("#suggestedUsersSection").toggleClass(
+                    "d-none",
+                    suggestedCount === 0
+                );
+
+                $("#registeredUsersSection").toggleClass(
+                    "d-none",
+                    registeredCount === 0
+                );
+
+
+                const totalUsers =
+                    $(".person-card, .suggested-person").length;
+
+                const totalVisible =
+                    suggestedCount + registeredCount;
+
 
                 $("#noSearchResults").toggleClass(
                     "d-none",
-                    visibleCount > 0 ||
-                    $(".person-card").length === 0
+                    totalVisible > 0 ||
+                    totalUsers === 0 ||
+                    searchText.length === 0
                 );
+
             }
+
+
+            // REFRESH PEOPLE WITHOUT RELOADING PAGE
+            async function refreshPeople() {
+
+                refreshAgain = true;
+
+                if (refreshing || actionInProgress) {
+                    return;
+                }
+
+                refreshing = true;
+
+                try {
+
+                    while (refreshAgain) {
+
+                        refreshAgain = false;
+
+                        const response = await fetch(
+                            refreshUrl,
+                            {
+                                credentials: "same-origin",
+                                cache: "no-store"
+                            }
+                        );
+
+                        if (!response.ok || response.redirected) {
+                            throw new Error(
+                                "Unable to refresh people."
+                            );
+                        }
+
+
+                        const html = await response.text();
+
+                        const page = new DOMParser()
+                            .parseFromString(html, "text/html");
+
+                        const freshContent =
+                            page.getElementById("peopleContent");
+
+                        const currentContent =
+                            document.getElementById("peopleContent");
+
+
+                        if (!freshContent || !currentContent) {
+                            throw new Error(
+                                "People content was not found."
+                            );
+                        }
+
+
+                        // DO NOT INTERRUPT AN ACTIVE REQUEST
+                        if (actionInProgress) {
+
+                            refreshAgain = true;
+
+                            break;
+
+                        }
+
+
+                        currentContent.replaceWith(
+                            document.importNode(freshContent, true)
+                        );
+
+
+                        removeDuplicates();
+
+                        searchUsers();
+
+                    }
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "Unable to synchronize people:",
+                        error
+                    );
+
+                }
+                finally {
+
+                    refreshing = false;
+
+                }
+
+            }
+
+
+            // INITIAL PAGE SETUP
+            removeDuplicates();
+
+            searchUsers();
 
             $("#searchPeople").on("input", searchUsers);
 
             $("#searchButton").on("click", searchUsers);
 
 
-            // AJAX: SEND FRIEND REQUEST
-            $(".sendRequestForm").on("submit", function (event) {
+            // AJAX: SEND, CANCEL OR UNFRIEND
+            $(document).on(
+                "submit",
+                ".sendRequestForm, .unfriendForm",
+                function (event) {
 
-                event.preventDefault();
+                    event.preventDefault();
 
-                const form = $(this);
-                const button = form.find(".requestButton");
-                const messageBox = $("#requestMessage");
-
-                button.prop("disabled", true);
-                button.text("Sending...");
-
-                messageBox
-                    .addClass("d-none")
-                    .removeClass("alert-success alert-danger")
-                    .text("");
-
-                $.ajax({
-
-                    url: form.attr("action"),
-
-                    type: "POST",
-
-                    data: form.serialize(),
-
-                    dataType: "json",
-
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest"
-                    },
-
-                    success: function (response) {
-
-                        if (response.success) {
-
-                            button
-                                .removeClass("btn-info fw-semibold")
-                                .addClass("btn-outline-secondary")
-                                .html(
-                                    '<i class="bi bi-clock me-1"></i>Request Sent'
-                                );
-
-                            messageBox
-                                .removeClass("d-none")
-                                .addClass("alert-success")
-                                .text(
-                                    response.message ||
-                                    "Friend request sent."
-                                );
-
-                        } else {
-
-                            button.prop("disabled", false);
-
-                            button
-                                .html(
-                                    '<i class="bi bi-person-plus me-1"></i>Add Friend'
-                                );
-
-                            messageBox
-                                .removeClass("d-none")
-                                .addClass("alert-danger")
-                                .text(
-                                    response.message ||
-                                    "Unable to send friend request."
-                                );
-                        }
-                    },
-
-                    error: function (xhr) {
-
-                        const errorMessage =
-                            xhr.responseJSON?.message ||
-                            "Unable to send friend request.";
-
-                        messageBox
-                            .removeClass("d-none")
-                            .addClass("alert-danger")
-                            .text(errorMessage);
-
-                        // If a request already exists,
-                        // leave the button disabled.
-                        if (xhr.status === 409) {
-
-                            button
-                                .removeClass("btn-info fw-semibold")
-                                .addClass("btn-outline-secondary")
-                                .text("Request Already Exists");
-
-                        } else {
-
-                            button
-                                .prop("disabled", false)
-                                .html(
-                                    '<i class="bi bi-person-plus me-1"></i>Add Friend'
-                                );
-                        }
+                    if (actionInProgress) {
+                        return;
                     }
-                });
+
+                    actionInProgress = true;
+
+                    const form = $(this);
+
+                    const actionUrl = form.attr("action");
+
+                    const buttons = $("#peopleContent button");
+
+                    buttons.prop("disabled", true);
+
+
+                    $.ajax({
+
+                        url: actionUrl,
+
+                        type: "POST",
+
+                        data: form.serialize(),
+
+                        dataType: "json",
+
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        },
+
+
+                        success: function (response) {
+
+                            showMessage(
+                                response.message ||
+                                (response.success
+                                    ? "Relationship updated."
+                                    : "Operation failed."),
+                                response.success === true
+                            );
+
+                        },
+
+
+                        error: function (xhr) {
+
+                            showMessage(
+                                xhr.responseJSON?.message ||
+                                "Unable to complete the request.",
+                                false
+                            );
+
+                        },
+
+
+                        complete: function () {
+
+                            actionInProgress = false;
+
+                            buttons.prop("disabled", false);
+
+                            refreshPeople();
+
+                        }
+
+                    });
+
+                }
+            );
+
+
+            // SIGNALR LIBRARY IS LOADED BY NOTIFICATIONS COMPONENT
+            if (typeof signalR === "undefined") {
+
+                console.error("SignalR is unavailable.");
+
+                return;
+
+            }
+
+
+            // RELATIONSHIP CONNECTION
+            const connection = new signalR.HubConnectionBuilder()
+
+                .withUrl(hubUrl)
+
+                .withAutomaticReconnect()
+
+                .build();
+
+
+            // REAL-TIME FRIENDSHIP UPDATES
+            connection.on(
+                "FriendshipUpdated",
+                function (data) {
+
+                    refreshPeople();
+
+                }
+            );
+
+
+            // START SIGNALR
+            let retryTimer = null;
+
+            async function startSignalR() {
+
+                if (connection.state !==
+                    signalR.HubConnectionState.Disconnected) {
+
+                    return;
+
+                }
+
+                try {
+
+                    await connection.start();
+
+                    console.log(
+                        "Friendship updates connected."
+                    );
+
+                    await refreshPeople();
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "Friendship connection failed:",
+                        error
+                    );
+
+                    clearTimeout(retryTimer);
+
+                    retryTimer = setTimeout(
+                        startSignalR,
+                        5000
+                    );
+
+                }
+
+            }
+
+
+            // RESTORE RELATIONSHIPS AFTER RECONNECT
+            connection.onreconnected(function () {
+
+                refreshPeople();
 
             });
 
+
+            connection.onclose(function () {
+
+                clearTimeout(retryTimer);
+
+                retryTimer = setTimeout(
+                    startSignalR,
+                    5000
+                );
+
+            });
+
+
+            startSignalR();
+
         });
+
     </script>
 
 </body>

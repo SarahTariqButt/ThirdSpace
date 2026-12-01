@@ -1,5 +1,4 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using ThirdSpace.Models;
 
 namespace ThirdSpace.Models.Marketplace
@@ -13,6 +12,7 @@ namespace ThirdSpace.Models.Marketplace
 
         [Required]
         public string SenderId { get; set; } = string.Empty;
+
         public User Sender { get; set; } = null!;
 
         [Required]
@@ -20,5 +20,7 @@ namespace ThirdSpace.Models.Marketplace
         public string Content { get; set; } = string.Empty;
 
         public DateTime SentAt { get; set; } = DateTime.UtcNow;
+
+        public bool IsRead { get; set; } = false;
     }
 }

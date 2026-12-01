@@ -1,21 +1,16 @@
-﻿
-using ThirdSpace.Models.Communities;
+﻿using ThirdSpace.Models.Communities;
 
 namespace ThirdSpace.Interfaces
 {
-    public interface ICommunityRepository
+    public interface ICommunityRepository : IRepository<Community>
     {
-        Task<List<Community>> GetAllAsync();
-
-        Task<Community?> GetByIdAsync(int id);
+        new Task<List<Community>> GetAllAsync();
 
         Task<List<Community>> GetJoinedCommunitiesAsync(string userId);
 
         Task<List<Community>> GetPopularCommunitiesAsync(int count = 5);
 
         Task<bool> IsMemberAsync(int communityId, string userId);
-
-        Task AddAsync(Community community);
 
         Task AddMemberAsync(CommunityMember member);
 

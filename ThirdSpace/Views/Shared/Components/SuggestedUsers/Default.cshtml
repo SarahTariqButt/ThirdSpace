@@ -1,0 +1,77 @@
+﻿@model IEnumerable<ThirdSpace.Models.User>
+
+@if (Model != null && Model.Any())
+{
+    <section class="mb-4" id="suggestedUsers">
+
+        <h5 class="fw-semibold mb-3">
+            <i class="bi bi-person-plus-fill text-info me-2"></i>
+            Suggested Users
+        </h5>
+
+        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">
+
+            @foreach (var person in Model)
+            {
+                <div class="col suggested-person"
+                     data-user-id="@person.Id"
+                     data-username="@(person.UserName ?? "")">
+
+                    <div class="card bg-dark border-secondary rounded-4 h-100">
+
+                        <div class="card-body p-4 d-flex flex-column">
+
+                            <div class="d-flex align-items-center gap-3 mb-3">
+
+                                <i class="bi bi-person-circle fs-1 text-info"></i>
+
+                                <div class="flex-grow-1">
+
+                                    <h5 class="fw-semibold mb-1 text-break">
+                                        @(person.UserName ?? "ThirdSpace User")
+                                    </h5>
+
+                                    <span class="text-secondary small">
+                                        Suggested for you
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                            <div class="relationship-container mt-auto">
+
+                                <form class="sendRequestForm"
+                                      asp-controller="Explore"
+                                      asp-action="SendRequest"
+                                      method="post">
+
+                                    @Html.AntiForgeryToken()
+
+                                    <input type="hidden"
+                                           name="receiverId"
+                                           value="@person.Id" />
+
+                                    <button type="submit"
+                                            class="btn btn-info w-100 fw-semibold requestButton">
+
+                                        <i class="bi bi-person-plus me-1"></i>
+                                        Send Request
+
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+            }
+
+        </div>
+
+    </section>
+}

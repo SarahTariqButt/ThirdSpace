@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ThirdSpace.Models.FriendRequest>
+﻿@model ThirdSpace.ViewModels.FriendRequestsViewModel
 
 @{
     Layout = null;
@@ -7,8 +7,11 @@
 
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
+
 <head>
+
     <meta charset="utf-8" />
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0" />
 
@@ -19,10 +22,12 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
           rel="stylesheet" />
+
 </head>
 
 <body class="bg-black text-light">
 
+    <!-- HEADER -->
     <header class="navbar bg-dark border-bottom border-secondary px-4 py-2">
 
         <a asp-controller="Home"
@@ -32,15 +37,27 @@
             <img src="~/images/logo.png"
                  alt="ThirdSpace"
                  width="150" />
+
         </a>
 
-        <span class="text-info fw-semibold">
-            <i class="bi bi-people me-2"></i>
-            Friend Requests
-        </span>
+        <div class="d-flex align-items-center gap-4">
+
+            <span class="text-info fw-semibold">
+
+                <i class="bi bi-people me-2"></i>
+                Friend Requests
+
+            </span>
+
+            @await Component.InvokeAsync("Notifications")
+
+        </div>
+
     </header>
 
+
     <div class="container-fluid px-0">
+
         <div class="row g-0">
 
             <!-- SIDEBAR -->
@@ -51,79 +68,120 @@
                     <a asp-controller="Home"
                        asp-action="Index"
                        class="nav-link text-light rounded-3 py-3">
+
                         <i class="bi bi-house-door me-3"></i>
                         Home
+
                     </a>
 
                     <a asp-controller="Explore"
                        asp-action="Index"
                        class="nav-link bg-info bg-opacity-25 text-info rounded-3 py-3">
-                        <i class="bi bi-compass me-3"></i>
+
+                        <i class="bi bi-compass-fill me-3"></i>
                         Explore
+
                     </a>
 
                     <a asp-controller="Communities"
                        asp-action="Index"
                        class="nav-link text-light rounded-3 py-3">
+
                         <i class="bi bi-people me-3"></i>
                         Communities
+
                     </a>
 
                     <a asp-controller="Marketplace"
                        asp-action="Index"
                        class="nav-link text-light rounded-3 py-3">
+
                         <i class="bi bi-shop me-3"></i>
                         Marketplace
+
                     </a>
 
                 </nav>
+
             </aside>
+
 
             <!-- MAIN CONTENT -->
             <main class="col-md-9 col-lg-10 p-3 p-lg-4">
 
                 <div class="mb-4">
+
                     <h2 class="fw-bold mb-2">
                         Friend Requests
                     </h2>
 
                     <p class="text-secondary">
-                        Accept or reject requests from other
-                        ThirdSpace members.
+                        Manage your received and sent friend requests.
                     </p>
+
                 </div>
+
 
                 <!-- EXPLORE TABS -->
                 <ul class="nav nav-pills gap-2 mb-4">
 
                     <li class="nav-item">
+
                         <a asp-controller="Explore"
                            asp-action="Index"
                            class="nav-link text-light">
+
                             <i class="bi bi-grid-3x3-gap me-2"></i>
                             Explore Posts
+
                         </a>
+
                     </li>
 
                     <li class="nav-item">
+
                         <a asp-controller="Explore"
                            asp-action="DiscoverPeople"
                            class="nav-link text-light">
+
                             <i class="bi bi-people me-2"></i>
                             Discover People
+
                         </a>
+
                     </li>
 
                     <li class="nav-item">
+
                         <a asp-controller="Explore"
                            asp-action="FriendRequests"
                            class="nav-link active bg-info text-dark fw-semibold">
+
                             <i class="bi bi-person-check me-2"></i>
                             Friend Requests
+
                         </a>
+
                     </li>
 
                 </ul>
+
+
+                <!-- SERVER MESSAGES -->
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success">
+                        @TempData["Success"]
+                    </div>
+                }
+
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger">
+                        @TempData["Error"]
+                    </div>
+                }
+
 
                 <!-- AJAX MESSAGE -->
                 <div id="requestMessage"
@@ -132,206 +190,650 @@
                      aria-live="polite">
                 </div>
 
-                <!-- REQUEST COUNT -->
-                <h5 class="fw-semibold mb-3">
-                    Pending Requests
-                    <span id="requestCount"
-                          class="badge text-bg-secondary ms-2">
-                        @Model.Count()
-                    </span>
-                </h5>
 
-                <!-- REQUEST CARDS -->
-                <div id="requestsContainer"
-                     class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">
+                <!-- LIVE FRIEND REQUEST CONTENT -->
+                <div id="friendRequestLists">
 
-                    @foreach (var request in Model)
-                    {
-                        <div class="col request-card">
+                    <!-- RECEIVED REQUESTS -->
+                    <section class="mb-5">
 
-                            <div class="card bg-dark border-secondary rounded-4 h-100">
+                        <h5 class="fw-semibold mb-3">
 
-                                <div class="card-body p-4">
+                            <i class="bi bi-person-plus-fill text-info me-2"></i>
 
-                                    <div class="d-flex align-items-center gap-3 mb-3">
+                            Received Requests
 
-                                        <i class="bi bi-person-circle fs-1 text-info"></i>
+                            <span id="receivedCount"
+                                  class="badge text-bg-secondary ms-2">
 
-                                        <div>
-                                            <h5 class="fw-semibold mb-1 text-break">
-                                                @(request.Sender?.UserName ?? "ThirdSpace User")
-                                            </h5>
+                                @Model.ReceivedRequests.Count
 
-                                            <span class="text-secondary small">
-                                                Sent @request.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
-                                            </span>
+                            </span>
+
+                        </h5>
+
+
+                        <div id="receivedRequestsContainer"
+                             class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">
+
+                            @foreach (var request in Model.ReceivedRequests)
+                            {
+                                <div class="col request-card received-request"
+                                     data-friend-id="@request.SenderId">
+
+                                    <div class="card bg-dark border-secondary rounded-4 h-100">
+
+                                        <div class="card-body p-4">
+
+                                            <div class="d-flex align-items-center gap-3 mb-3">
+
+                                                <i class="bi bi-person-circle fs-1 text-info"></i>
+
+                                                <div class="flex-grow-1">
+
+                                                    <h5 class="fw-semibold mb-1 text-break">
+
+                                                        @(request.Sender?.UserName ?? "ThirdSpace User")
+
+                                                    </h5>
+
+                                                    <span class="text-secondary small">
+
+                                                        Sent @request.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+
+                                                    </span>
+
+                                                </div>
+
+                                            </div>
+
+
+                                            <p class="text-secondary small mb-3">
+
+                                                Wants to connect with you on ThirdSpace.
+
+                                            </p>
+
+
+                                            <!-- ACCEPT / REJECT FORM -->
+                                            <form class="requestActionForm"
+                                                  asp-controller="Explore"
+                                                  asp-action="AcceptRequest"
+                                                  method="post">
+
+                                                @Html.AntiForgeryToken()
+
+                                                <input type="hidden"
+                                                       name="id"
+                                                       value="@request.Id" />
+
+
+                                                <div class="d-flex gap-2">
+
+                                                    <button type="submit"
+                                                            formaction="@Url.Action("AcceptRequest", "Explore")"
+                                                            class="btn btn-info fw-semibold flex-fill">
+
+                                                        <i class="bi bi-check-lg me-1"></i>
+
+                                                        Accept
+
+                                                    </button>
+
+
+                                                    <button type="submit"
+                                                            formaction="@Url.Action("RejectRequest", "Explore")"
+                                                            class="btn btn-outline-danger flex-fill">
+
+                                                        <i class="bi bi-x-lg me-1"></i>
+
+                                                        Reject
+
+                                                    </button>
+
+                                                </div>
+
+                                            </form>
+
                                         </div>
 
                                     </div>
 
-                                    <p class="text-secondary small mb-3">
-                                        Wants to connect with you on ThirdSpace.
-                                    </p>
-
-                                    <form class="requestActionForm"
-                                          asp-controller="Explore"
-                                          asp-action="AcceptRequest"
-                                          method="post">
-
-                                        @Html.AntiForgeryToken()
-
-                                        <input type="hidden"
-                                               name="id"
-                                               value="@request.Id" />
-
-                                        <div class="d-flex gap-2">
-
-                                            <button type="submit"
-                                                    formaction="@Url.Action("AcceptRequest", "Explore")"
-                                                    class="btn btn-info fw-semibold flex-fill acceptButton">
-                                                <i class="bi bi-check-lg me-1"></i>
-                                                Accept
-                                            </button>
-
-                                            <button type="submit"
-                                                    formaction="@Url.Action("RejectRequest", "Explore")"
-                                                    class="btn btn-outline-danger flex-fill rejectButton">
-                                                <i class="bi bi-x-lg me-1"></i>
-                                                Reject
-                                            </button>
-
-                                        </div>
-
-                                    </form>
-
                                 </div>
+                            }
+
+                        </div>
+
+
+                        <!-- NO RECEIVED REQUESTS -->
+                        <div id="emptyReceivedRequests"
+                             class="card bg-dark border-secondary rounded-4 @(Model.ReceivedRequests.Any() ? "d-none" : "")">
+
+                            <div class="card-body text-center py-4">
+
+                                <i class="bi bi-person-check display-4 text-secondary"></i>
+
+                                <h5 class="fw-semibold mt-3">
+
+                                    No received requests
+
+                                </h5>
+
+                                <p class="text-secondary mb-0">
+
+                                    Incoming friend requests will appear here.
+
+                                </p>
 
                             </div>
 
                         </div>
-                    }
 
-                </div>
+                    </section>
 
-                <div id="emptyRequests"
-                     class="card bg-dark border-secondary rounded-4 @(Model.Any() ? "d-none" : "")">
 
-                    <div class="card-body text-center py-5">
+                    <!-- SENT REQUESTS -->
+                    <section class="mb-4">
 
-                        <i class="bi bi-person-check display-4 text-secondary"></i>
+                        <h5 class="fw-semibold mb-3">
 
-                        <h5 class="fw-semibold mt-3">
-                            No pending friend requests
+                            <i class="bi bi-send-fill text-info me-2"></i>
+
+                            Sent Requests
+
+                            <span id="sentCount"
+                                  class="badge text-bg-secondary ms-2">
+
+                                @Model.SentRequests.Count
+
+                            </span>
+
                         </h5>
 
-                        <p class="text-secondary mb-3">
-                            Your incoming requests will appear here.
-                        </p>
 
-                        <a asp-controller="Explore"
-                           asp-action="DiscoverPeople"
-                           class="btn btn-outline-info">
-                            Discover People
-                        </a>
+                        <div id="sentRequestsContainer"
+                             class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">
 
-                    </div>
+                            @foreach (var request in Model.SentRequests)
+                            {
+                                <div class="col request-card sent-request"
+                                     data-friend-id="@request.ReceiverId">
+
+                                    <div class="card bg-dark border-secondary rounded-4 h-100">
+
+                                        <div class="card-body p-4">
+
+                                            <div class="d-flex align-items-center gap-3 mb-3">
+
+                                                <i class="bi bi-person-circle fs-1 text-info"></i>
+
+                                                <div class="flex-grow-1">
+
+                                                    <h5 class="fw-semibold mb-1 text-break">
+
+                                                        @(request.Receiver?.UserName ?? "ThirdSpace User")
+
+                                                    </h5>
+
+                                                    <span class="text-secondary small">
+
+                                                        Sent @request.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+
+                                                    </span>
+
+                                                </div>
+
+                                            </div>
+
+
+                                            <p class="text-secondary small mb-3">
+
+                                                <i class="bi bi-clock me-1"></i>
+
+                                                Awaiting response
+
+                                            </p>
+
+
+                                            <!-- CANCEL REQUEST -->
+                                            <form class="requestActionForm"
+                                                  asp-controller="Explore"
+                                                  asp-action="CancelRequest"
+                                                  method="post">
+
+                                                @Html.AntiForgeryToken()
+
+                                                <input type="hidden"
+                                                       name="receiverId"
+                                                       value="@request.ReceiverId" />
+
+                                                <input type="hidden"
+                                                       name="returnTo"
+                                                       value="FriendRequests" />
+
+
+                                                <button type="submit"
+                                                        class="btn btn-outline-danger w-100">
+
+                                                    <i class="bi bi-person-dash me-1"></i>
+
+                                                    Cancel Request
+
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            }
+
+                        </div>
+
+
+                        <!-- NO SENT REQUESTS -->
+                        <div id="emptySentRequests"
+                             class="card bg-dark border-secondary rounded-4 @(Model.SentRequests.Any() ? "d-none" : "")">
+
+                            <div class="card-body text-center py-4">
+
+                                <i class="bi bi-send display-4 text-secondary"></i>
+
+                                <h5 class="fw-semibold mt-3">
+
+                                    No sent requests
+
+                                </h5>
+
+                                <p class="text-secondary mb-3">
+
+                                    Your pending outgoing requests will appear here.
+
+                                </p>
+
+
+                                <a asp-controller="Explore"
+                                   asp-action="DiscoverPeople"
+                                   class="btn btn-outline-info">
+
+                                    Discover People
+
+                                </a>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
                 </div>
 
             </main>
+
         </div>
+
     </div>
 
+
+    <!-- PAGE CONFIGURATION -->
+    <div id="friendRequestsConfig"
+         data-refresh-url="@Url.Action("FriendRequests", "Explore")"
+         data-hub-url="@Url.Content("~/notificationHub")"
+         class="d-none">
+    </div>
+
+
+    <!-- LIBRARIES -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
+
     <script>
+
         $(document).ready(function () {
 
-            // AJAX: ACCEPT OR REJECT FRIEND REQUEST
-            $(".requestActionForm").on("submit", function (event) {
+            const config =
+                document.getElementById("friendRequestsConfig");
 
-                event.preventDefault();
+            const refreshUrl =
+                config.dataset.refreshUrl;
 
-                const form = $(this);
-                const clickedButton = $(event.originalEvent?.submitter);
+            const hubUrl =
+                config.dataset.hubUrl;
 
-                const button = clickedButton.length
-                    ? clickedButton
-                    : form.find(".acceptButton");
 
-                const card = form.closest(".request-card");
-                const messageBox = $("#requestMessage");
+            let refreshing = false;
 
-                const actionUrl =
-                    button.attr("formaction") || form.attr("action");
+            let refreshAgain = false;
 
-                const buttons = form.find("button");
+            let actionInProgress = false;
 
-                buttons.prop("disabled", true);
 
-                messageBox
-                    .addClass("d-none")
-                    .removeClass("alert-success alert-danger")
-                    .text("");
+            // DISPLAY SUCCESS OR ERROR MESSAGE
+            function showMessage(message, isSuccess) {
 
-                $.ajax({
-                    url: actionUrl,
-                    type: "POST",
-                    data: form.serialize(),
-                    dataType: "json",
+                $("#requestMessage")
+                    .removeClass(
+                        "d-none alert-success alert-danger"
+                    )
+                    .addClass(
+                        isSuccess
+                            ? "alert-success"
+                            : "alert-danger"
+                    )
+                    .text(message);
 
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest"
-                    },
+            }
 
-                    success: function (response) {
 
-                        if (response.success) {
+            // REFRESH FRIEND REQUEST LISTS
+            // NO FULL PAGE RELOAD
+            async function refreshFriendRequests() {
 
-                            messageBox
-                                .removeClass("d-none")
-                                .addClass("alert-success")
-                                .text(response.message);
+                refreshAgain = true;
 
-                            card.remove();
+                if (refreshing || actionInProgress) {
+                    return;
+                }
 
-                            const remaining =
-                                $(".request-card").length;
+                refreshing = true;
 
-                            $("#requestCount").text(remaining);
+                try {
 
-                            if (remaining === 0) {
-                                $("#emptyRequests")
-                                    .removeClass("d-none");
+                    while (refreshAgain) {
+
+                        refreshAgain = false;
+
+
+                        const response = await fetch(
+                            refreshUrl,
+                            {
+                                credentials: "same-origin",
+                                cache: "no-store"
                             }
+                        );
 
-                        } else {
+
+                        if (!response.ok || response.redirected) {
+
+                            throw new Error(
+                                "Unable to refresh friend requests."
+                            );
+
+                        }
+
+
+                        const html = await response.text();
+
+
+                        const page = new DOMParser()
+                            .parseFromString(html, "text/html");
+
+
+                        const freshLists =
+                            page.getElementById(
+                                "friendRequestLists"
+                            );
+
+                        const currentLists =
+                            document.getElementById(
+                                "friendRequestLists"
+                            );
+
+
+                        if (!freshLists || !currentLists) {
+
+                            throw new Error(
+                                "Friend request lists were not found."
+                            );
+
+                        }
+
+
+                        // DO NOT INTERRUPT AN ACTIVE REQUEST
+                        if (actionInProgress) {
+
+                            refreshAgain = true;
+
+                            break;
+
+                        }
+
+
+                        currentLists.replaceWith(
+                            document.importNode(freshLists, true)
+                        );
+
+                    }
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "Friend request synchronization failed:",
+                        error
+                    );
+
+                }
+                finally {
+
+                    refreshing = false;
+
+                }
+
+            }
+
+
+            // AJAX: ACCEPT, REJECT OR CANCEL REQUEST
+            $(document).on(
+
+                "submit",
+
+                ".requestActionForm",
+
+                function (event) {
+
+                    event.preventDefault();
+
+
+                    if (actionInProgress) {
+                        return;
+                    }
+
+
+                    actionInProgress = true;
+
+
+                    const form = $(this);
+
+
+                    const clickedButton =
+                        $(event.originalEvent?.submitter);
+
+
+                    const actionUrl =
+                        clickedButton.attr("formaction") ||
+                        form.attr("action");
+
+
+                    const buttons =
+                        $("#friendRequestLists button");
+
+
+                    buttons.prop("disabled", true);
+
+
+                    $("#requestMessage")
+                        .addClass("d-none")
+                        .removeClass(
+                            "alert-success alert-danger"
+                        )
+                        .text("");
+
+
+                    $.ajax({
+
+                        url: actionUrl,
+
+                        type: "POST",
+
+                        data: form.serialize(),
+
+                        dataType: "json",
+
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        },
+
+
+                        success: function (response) {
+
+                            showMessage(
+                                response.message ||
+                                (response.success
+                                    ? "Request updated successfully."
+                                    : "Action failed."),
+                                response.success === true
+                            );
+
+                        },
+
+
+                        error: function (xhr) {
+
+                            showMessage(
+                                xhr.responseJSON?.message ||
+                                "Unable to update friend request.",
+                                false
+                            );
+
+                        },
+
+
+                        complete: function () {
+
+                            actionInProgress = false;
 
                             buttons.prop("disabled", false);
 
-                            messageBox
-                                .removeClass("d-none")
-                                .addClass("alert-danger")
-                                .text(response.message || "Action failed.");
+                            refreshFriendRequests();
+
                         }
-                    },
 
-                    error: function (xhr) {
+                    });
 
-                        buttons.prop("disabled", false);
+                }
 
-                        messageBox
-                            .removeClass("d-none")
-                            .addClass("alert-danger")
-                            .text(
-                                xhr.responseJSON?.message ||
-                                "Unable to update friend request."
-                            );
-                    }
-                });
+            );
+
+
+            // SIGNALR LIBRARY IS LOADED BY NOTIFICATIONS COMPONENT
+            if (typeof signalR === "undefined") {
+
+                console.error(
+                    "SignalR is unavailable."
+                );
+
+                return;
+
+            }
+
+
+            // RELATIONSHIP CONNECTION
+            const connection = new signalR.HubConnectionBuilder()
+
+                .withUrl(hubUrl)
+
+                .withAutomaticReconnect()
+
+                .build();
+
+
+            // REAL-TIME FRIENDSHIP UPDATES
+            connection.on(
+
+                "FriendshipUpdated",
+
+                function (data) {
+
+                    refreshFriendRequests();
+
+                }
+
+            );
+
+
+            // START SIGNALR
+            let retryTimer = null;
+
+
+            async function startSignalR() {
+
+                if (connection.state !==
+                    signalR.HubConnectionState.Disconnected) {
+
+                    return;
+
+                }
+
+                try {
+
+                    await connection.start();
+
+                    console.log(
+                        "Friend request updates connected."
+                    );
+
+                    await refreshFriendRequests();
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "Friend request connection failed:",
+                        error
+                    );
+
+                    clearTimeout(retryTimer);
+
+                    retryTimer = setTimeout(
+                        startSignalR,
+                        5000
+                    );
+
+                }
+
+            }
+
+
+            // SYNCHRONIZE AFTER RECONNECTING
+            connection.onreconnected(function () {
+
+                refreshFriendRequests();
+
             });
 
+
+            // RECONNECT AFTER DISCONNECTION
+            connection.onclose(function () {
+
+                clearTimeout(retryTimer);
+
+                retryTimer = setTimeout(
+                    startSignalR,
+                    5000
+                );
+
+            });
+
+
+            startSignalR();
+
         });
+
     </script>
 
 </body>

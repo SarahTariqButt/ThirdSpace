@@ -27,6 +27,8 @@ namespace ThirdSpace.Controllers
             _communityRepository = communityRepository;
         }
 
+
+        // COMMUNITY FEED
         public async Task<IActionResult> Index()
         {
             var userId = _userManager.GetUserId(User);
@@ -48,14 +50,12 @@ namespace ThirdSpace.Controllers
             return View(posts);
         }
 
+
+        // COMMUNITY DETAILS
         public async Task<IActionResult> Details(int id)
         {
-            var community = await _context.Set<Community>()
-                .Include(c => c.Creator)
-                .Include(c => c.Members)
-                .Include(c => c.Posts)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(c => c.Id == id);
+            var community = await _communityRepository
+                .GetByIdAsync(id);
 
             if (community == null)
                 return NotFound();
@@ -70,16 +70,15 @@ namespace ThirdSpace.Controllers
             return View(community);
         }
 
+
+        // CREATE POST PAGE
         [HttpGet]
         public async Task<IActionResult> CreatePost()
         {
             var userId = _userManager.GetUserId(User);
 
-            var joinedCommunities = await _context.CommunityMembers
-                .Where(m => m.UserId == userId)
-                .Select(m => m.Community)
-                .OrderBy(c => c.Name)
-                .ToListAsync();
+            var joinedCommunities = await _communityRepository
+                .GetJoinedCommunitiesAsync(userId!);
 
             await LoadSidebar(userId!);
 
@@ -88,6 +87,8 @@ namespace ThirdSpace.Controllers
             return View();
         }
 
+
+        // CREATE COMMUNITY POST
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreatePost(
@@ -97,10 +98,11 @@ namespace ThirdSpace.Controllers
         {
             var userId = _userManager.GetUserId(User);
 
-            var isMember = await _context.CommunityMembers
-                .AnyAsync(m =>
-                    m.CommunityId == communityId &&
-                    m.UserId == userId);
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
+
+            var isMember = await _communityRepository
+                .IsMemberAsync(communityId, userId);
 
             if (!isMember)
                 return Forbid();
@@ -112,13 +114,11 @@ namespace ThirdSpace.Controllers
                     "title",
                     "Title must contain between 1 and 200 characters.");
 
-                ViewBag.JoinedCommunities = await _context.CommunityMembers
-                    .Where(m => m.UserId == userId)
-                    .Select(m => m.Community)
-                    .OrderBy(c => c.Name)
-                    .ToListAsync();
+                ViewBag.JoinedCommunities =
+                    await _communityRepository
+                        .GetJoinedCommunitiesAsync(userId);
 
-                await LoadSidebar(userId!);
+                await LoadSidebar(userId);
 
                 return View();
             }
@@ -128,11 +128,12 @@ namespace ThirdSpace.Controllers
                 Title = title.Trim(),
                 Body = body,
                 CommunityId = communityId,
-                UserId = userId!,
+                UserId = userId,
                 CreatedAt = DateTime.UtcNow
             };
 
             _context.CommunityPosts.Add(post);
+
             await _context.SaveChangesAsync();
 
             return RedirectToAction(
@@ -140,6 +141,8 @@ namespace ThirdSpace.Controllers
                 new { id = communityId });
         }
 
+
+        // USER'S COMMUNITY POSTS
         public async Task<IActionResult> MyPosts()
         {
             var userId = _userManager.GetUserId(User);
@@ -156,12 +159,16 @@ namespace ThirdSpace.Controllers
             return View(posts);
         }
 
+
         // AJAX JOIN COMMUNITY
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Join(int id)
         {
             var userId = _userManager.GetUserId(User);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
 
             bool isAjax = Request.Headers["X-Requested-With"]
                 .ToString() == "XMLHttpRequest";
@@ -183,22 +190,21 @@ namespace ThirdSpace.Controllers
                 return NotFound();
             }
 
-            var alreadyJoined = await _context.Set<CommunityMember>()
-                .AnyAsync(m =>
-                    m.CommunityId == id &&
-                    m.UserId == userId);
+            var alreadyJoined = await _communityRepository
+                .IsMemberAsync(id, userId);
 
             if (!alreadyJoined)
             {
                 var member = new CommunityMember
                 {
                     CommunityId = id,
-                    UserId = userId!,
+                    UserId = userId,
                     JoinedAt = DateTime.UtcNow
                 };
 
-                _context.Set<CommunityMember>().Add(member);
-                await _context.SaveChangesAsync();
+                // SAVE MEMBERSHIP AND INVALIDATE CACHE
+                await _communityRepository
+                    .AddMemberAsync(member);
             }
 
             if (isAjax)
@@ -216,8 +222,11 @@ namespace ThirdSpace.Controllers
                 });
             }
 
-            return RedirectToAction("Details", new { id });
+            return RedirectToAction(
+                "Details",
+                new { id });
         }
+
 
         // AJAX LEAVE COMMUNITY
         [HttpPost]
@@ -225,6 +234,9 @@ namespace ThirdSpace.Controllers
         public async Task<IActionResult> Leave(int id)
         {
             var userId = _userManager.GetUserId(User);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
 
             bool isAjax = Request.Headers["X-Requested-With"]
                 .ToString() == "XMLHttpRequest";
@@ -246,15 +258,14 @@ namespace ThirdSpace.Controllers
                 return NotFound();
             }
 
-            var member = await _context.Set<CommunityMember>()
-                .FirstOrDefaultAsync(m =>
-                    m.CommunityId == id &&
-                    m.UserId == userId);
+            var member = await _communityRepository
+                .GetMemberAsync(id, userId);
 
             if (member != null)
             {
-                _context.Set<CommunityMember>().Remove(member);
-                await _context.SaveChangesAsync();
+                // REMOVE MEMBERSHIP AND INVALIDATE CACHE
+                await _communityRepository
+                    .RemoveMemberAsync(member);
             }
 
             if (isAjax)
@@ -275,11 +286,17 @@ namespace ThirdSpace.Controllers
             return RedirectToAction("Index");
         }
 
+
+        // CREATE COMMUNITY
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateCommunity(string name)
+        public async Task<IActionResult> CreateCommunity(
+            string name)
         {
             var userId = _userManager.GetUserId(User);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
 
             if (string.IsNullOrWhiteSpace(name) ||
                 name.Trim().Length > 100)
@@ -292,8 +309,8 @@ namespace ThirdSpace.Controllers
 
             var trimmedName = name.Trim();
 
-            var exists = await _context.Set<Community>()
-                .AnyAsync(c => c.Name == trimmedName);
+            var exists = await _communityRepository
+                .NameExistsAsync(trimmedName);
 
             if (exists)
             {
@@ -306,31 +323,35 @@ namespace ThirdSpace.Controllers
             var community = new Community
             {
                 Name = trimmedName,
-                CreatorId = userId!,
+                CreatorId = userId,
                 CreatedAt = DateTime.UtcNow
             };
 
-            _context.Set<Community>().Add(community);
-
+            // AUTOMATICALLY JOIN THE CREATOR
             community.Members.Add(new CommunityMember
             {
-                UserId = userId!,
+                UserId = userId,
                 JoinedAt = DateTime.UtcNow
             });
 
-            await _context.SaveChangesAsync();
+            // SAVE COMMUNITY AND INVALIDATE CACHE
+            await _communityRepository
+                .AddAsync(community);
 
             return RedirectToAction(
                 "Details",
                 new { id = community.Id });
         }
 
+
+        // LOAD COMMUNITY SIDEBAR
         private async Task LoadSidebar(string userId)
         {
             ViewBag.MyCommunities =
                 await _communityRepository
                     .GetJoinedCommunitiesAsync(userId);
 
+            // USES IN-MEMORY CACHE
             ViewBag.PopularCommunities =
                 await _communityRepository
                     .GetPopularCommunitiesAsync();

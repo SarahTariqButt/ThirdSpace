@@ -1,12 +1,17 @@
-﻿using ThirdSpace.Interfaces;
+﻿
+using ThirdSpace.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.SignalR;
+using System.Globalization;
 using ThirdSpace.Data;
 using ThirdSpace.Models;
 using ThirdSpace.Models.Marketplace;
 using ThirdSpace.ViewModels;
+using ThirdSpace.Hubs;
 
 namespace ThirdSpace.Controllers
 {
@@ -18,24 +23,29 @@ namespace ThirdSpace.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<User> _users;
         private readonly IWebHostEnvironment _environment;
-
+        private readonly IHubContext<ChatHub> _chatHubContext;
+        private readonly IHubContext<NotificationHub> _notificationHubContext;
 
         public MarketplaceController(
-            ApplicationDbContext context,
-            UserManager<User> users,
-            IWebHostEnvironment environment,
-            IListingRepository listingRepository,
-            IChatRepository chatRepository)
+    ApplicationDbContext context,
+    UserManager<User> users,
+    IWebHostEnvironment environment,
+    IListingRepository listingRepository,
+    IChatRepository chatRepository,
+    IHubContext<ChatHub> chatHubContext,
+    IHubContext<NotificationHub> notificationHubContext)
         {
             _context = context;
             _users = users;
             _environment = environment;
             _listingRepository = listingRepository;
             _chatRepository = chatRepository;
+            _chatHubContext = chatHubContext;
+            _notificationHubContext = notificationHubContext;
         }
 
 
-
+        // BROWSE ALL LISTINGS
         public async Task<IActionResult> Index()
         {
             var listings = await _listingRepository.GetAllAsync();
@@ -44,22 +54,81 @@ namespace ThirdSpace.Controllers
         }
 
 
+        // SEARCH LISTINGS WITH SESSION AND AJAX
         [HttpGet]
         public async Task<IActionResult> SearchListings(
             string? query,
             string? category,
             decimal? minPrice,
-            decimal? maxPrice)
+            decimal? maxPrice,
+            bool clearFilters = false)
         {
+            var userId = _users.GetUserId(User);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
+
+            var session = HttpContext.Session;
+
+            await session.LoadAsync();
+
+            var prefix = $"Marketplace.{userId}.";
+
+            bool isAjax = Request.Headers["X-Requested-With"]
+                .ToString() == "XMLHttpRequest";
+
+            bool hasFilters =
+                Request.Query.ContainsKey("query") ||
+                Request.Query.ContainsKey("category") ||
+                Request.Query.ContainsKey("minPrice") ||
+                Request.Query.ContainsKey("maxPrice");
+
+
+            // CLEAR SAVED SESSION FILTERS
+            if (clearFilters)
+            {
+                session.Remove(prefix + "Query");
+                session.Remove(prefix + "Category");
+                session.Remove(prefix + "MinPrice");
+                session.Remove(prefix + "MaxPrice");
+
+                query = null;
+                category = null;
+                minPrice = null;
+                maxPrice = null;
+
+                ModelState.Clear();
+            }
+
+
+            // RETRIEVE PREVIOUS FILTERS FROM SESSION
+            else if (!hasFilters && !isAjax)
+            {
+                query = session.GetString(
+                    prefix + "Query");
+
+                category = session.GetString(
+                    prefix + "Category");
+
+                minPrice = ReadSessionPrice(
+                    session.GetString(prefix + "MinPrice"));
+
+                maxPrice = ReadSessionPrice(
+                    session.GetString(prefix + "MaxPrice"));
+            }
+
+
+            // PASS FILTERS TO THE VIEW
             ViewBag.Query = query;
             ViewBag.Category = category;
             ViewBag.MinPrice = minPrice;
             ViewBag.MaxPrice = maxPrice;
 
-            bool isAjax = Request.Headers["X-Requested-With"]
-                .ToString() == "XMLHttpRequest";
 
-            if (minPrice < 0 || maxPrice < 0 ||
+            // VALIDATE PRICE RANGE
+            if (!ModelState.IsValid ||
+                minPrice < 0 ||
+                maxPrice < 0 ||
                 (minPrice.HasValue &&
                  maxPrice.HasValue &&
                  minPrice.Value > maxPrice.Value))
@@ -79,12 +148,39 @@ namespace ThirdSpace.Controllers
                 return View(new List<Listing>());
             }
 
+
+            // EXISTING DAPPER SEARCH
             var listings = await _listingRepository.SearchAsync(
                 query,
                 category,
                 minPrice,
                 maxPrice);
 
+
+            // SAVE FILTERS IN SESSION
+            if (!clearFilters && (hasFilters || isAjax))
+            {
+                session.SetString(
+                    prefix + "Query",
+                    query ?? "");
+
+                session.SetString(
+                    prefix + "Category",
+                    category ?? "");
+
+                session.SetString(
+                    prefix + "MinPrice",
+                    minPrice?.ToString(
+                        CultureInfo.InvariantCulture) ?? "");
+
+                session.SetString(
+                    prefix + "MaxPrice",
+                    maxPrice?.ToString(
+                        CultureInfo.InvariantCulture) ?? "");
+            }
+
+
+            // RETURN PARTIAL VIEW FOR AJAX
             if (isAjax)
             {
                 return PartialView(
@@ -96,6 +192,20 @@ namespace ThirdSpace.Controllers
         }
 
 
+        // CONVERT SESSION PRICE STRING TO DECIMAL
+        private static decimal? ReadSessionPrice(string? value)
+        {
+            return decimal.TryParse(
+                value,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var price)
+                ? price
+                : null;
+        }
+
+
+        // LISTING DETAILS
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
@@ -110,12 +220,16 @@ namespace ThirdSpace.Controllers
             return View(listing);
         }
 
+
+        // CREATE LISTING PAGE
         [HttpGet]
         public IActionResult CreateListings()
         {
             return View(new MarketplaceListingInput());
         }
 
+
+        // CREATE LISTING
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateListings(
@@ -142,6 +256,7 @@ namespace ThirdSpace.Controllers
             listing.ImagePath = await SavePhoto(input.Photo);
 
             _context.Listings.Add(listing);
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] =
@@ -150,6 +265,8 @@ namespace ThirdSpace.Controllers
             return RedirectToAction(nameof(YourListings));
         }
 
+
+        // USER'S OWN LISTINGS
         [HttpGet]
         public async Task<IActionResult> YourListings()
         {
@@ -164,6 +281,8 @@ namespace ThirdSpace.Controllers
             return View(listings);
         }
 
+
+        // EDIT LISTING PAGE
         [HttpGet]
         public async Task<IActionResult> EditListing(int id)
         {
@@ -186,6 +305,8 @@ namespace ThirdSpace.Controllers
             });
         }
 
+
+        // UPDATE LISTING
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditListing(
@@ -205,6 +326,7 @@ namespace ThirdSpace.Controllers
             if (!ModelState.IsValid)
             {
                 input.ExistingImagePath = listing.ImagePath;
+
                 return View(input);
             }
 
@@ -229,6 +351,8 @@ namespace ThirdSpace.Controllers
             return RedirectToAction(nameof(YourListings));
         }
 
+
+        // CHANGE LISTING AVAILABILITY
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetAvailability(
@@ -251,6 +375,8 @@ namespace ThirdSpace.Controllers
             return RedirectToAction(nameof(YourListings));
         }
 
+
+        // DELETE LISTING
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteListing(int id)
@@ -276,10 +402,13 @@ namespace ThirdSpace.Controllers
                 .ToListAsync();
 
             _context.ChatMessages.RemoveRange(messages);
+
             _context.Chats.RemoveRange(chats);
+
             _context.Listings.Remove(listing);
 
             await _context.SaveChangesAsync();
+
             await tx.CommitAsync();
 
             TempData["Success"] =
@@ -289,12 +418,18 @@ namespace ThirdSpace.Controllers
         }
 
 
+        // DISPLAY USER CHATS
+        // DISPLAY USER CHATS
         [HttpGet]
         public async Task<IActionResult> Chats(int? id)
         {
-            var userId = _users.GetUserId(User)!;
+            var userId = _users.GetUserId(User);
 
-            var chats = await _chatRepository.GetUserChatsAsync(userId);
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
+
+            var chats = await _chatRepository
+                .GetUserChatsAsync(userId);
 
             var selected = id.HasValue
                 ? chats.FirstOrDefault(c => c.Id == id.Value)
@@ -313,13 +448,44 @@ namespace ThirdSpace.Controllers
 
             return View(chats);
         }
+        // MARK CHAT MESSAGES AS READ
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkAsRead(int chatId)
+        {
+            var userId = _users.GetUserId(User);
 
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
 
+            var chat = await _chatRepository
+                .GetByIdAsync(chatId, userId);
+
+            if (chat == null)
+                return NotFound();
+
+            await _chatRepository
+                .MarkMessagesAsReadAsync(chatId, userId);
+
+            await _notificationHubContext.Clients
+                .Group($"User_{userId}")
+                .SendAsync("ChatNotificationsChanged");
+
+            return Json(new
+            {
+                success = true
+            });
+        }
+
+        // START CHAT WITH SELLER
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> StartChat(int listingId)
         {
-            string userId = _users.GetUserId(User)!;
+            var userId = _users.GetUserId(User);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
 
             var listing = await _context.Listings
                 .AsNoTracking()
@@ -352,6 +518,7 @@ namespace ThirdSpace.Controllers
                 };
 
                 _context.Chats.Add(chat);
+
                 await _context.SaveChangesAsync();
             }
 
@@ -361,30 +528,69 @@ namespace ThirdSpace.Controllers
         }
 
 
+        // AJAX AND SIGNALR: SEND CHAT MESSAGE
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendMessage(
             int chatId,
             string? content)
         {
-            var userId = _users.GetUserId(User)!;
+            var userId = _users.GetUserId(User);
 
-            var chat = await _chatRepository.GetByIdAsync(chatId, userId);
+            bool isAjax =
+                Request.Headers["X-Requested-With"]
+                    .ToString() == "XMLHttpRequest";
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+
+            // VERIFY CONVERSATION MEMBERSHIP
+            var chat = await _chatRepository
+                .GetByIdAsync(chatId, userId);
 
             if (chat == null)
-                return NotFound();
+            {
+                if (isAjax)
+                {
+                    return NotFound(new
+                    {
+                        success = false,
+                        message = "Conversation not found."
+                    });
+                }
 
+                return NotFound();
+            }
+
+
+            // VALIDATE MESSAGE
             if (string.IsNullOrWhiteSpace(content) ||
                 content.Trim().Length > 2000)
             {
-                TempData["Error"] =
+                const string errorMessage =
                     "Message must contain 1–2000 characters.";
+
+                if (isAjax)
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = errorMessage
+                    });
+                }
+
+                TempData["Error"] = errorMessage;
 
                 return RedirectToAction(
                     nameof(Chats),
                     new { id = chatId });
             }
 
+
+            // CREATE MESSAGE
             var message = new ChatMessage
             {
                 ChatId = chatId,
@@ -393,14 +599,62 @@ namespace ThirdSpace.Controllers
                 SentAt = DateTime.UtcNow
             };
 
-            await _chatRepository.AddMessageAsync(message);
 
+            // SAVE MESSAGE IN SQL SERVER
+            await _chatRepository.AddMessageAsync(message);
+            // IDENTIFY MESSAGE RECIPIENT
+            var recipientId = chat.BuyerId == userId
+                ? chat.SellerId
+                : chat.BuyerId;
+
+            // SEND REAL-TIME NOTIFICATION
+            await _notificationHubContext.Clients
+                .Group($"User_{recipientId}")
+                .SendAsync("ChatNotificationsChanged");
+
+
+            // PREPARE MESSAGE DATA FOR SIGNALR
+            var messageData = new
+            {
+                id = message.Id,
+                chatId = message.ChatId,
+                senderId = message.SenderId,
+                content = message.Content,
+                sentAt = message.SentAt
+            };
+
+
+            // SIGNALR: SEND MESSAGE TO BUYER AND SELLER
+            await _chatHubContext.Clients
+                .Users(new[]
+                {
+                    chat.BuyerId,
+                    chat.SellerId
+                })
+                .SendAsync(
+                    "ReceiveMessage",
+                    messageData);
+
+
+            // RETURN JSON FOR AJAX
+            if (isAjax)
+            {
+                return Json(new
+                {
+                    success = true,
+                    message = messageData
+                });
+            }
+
+
+            // NORMAL FORM SUBMISSION FALLBACK
             return RedirectToAction(
                 nameof(Chats),
                 new { id = chatId });
         }
 
 
+        // VERIFY LISTING OWNERSHIP
         private Task<Listing?> OwnedListing(int id)
         {
             var userId = _users.GetUserId(User)!;
@@ -411,6 +665,8 @@ namespace ThirdSpace.Controllers
                     l.SellerId == userId);
         }
 
+
+        // VALIDATE UPLOADED IMAGE
         private void ValidatePhoto(IFormFile? photo)
         {
             if (photo == null)
@@ -448,6 +704,8 @@ namespace ThirdSpace.Controllers
             }
         }
 
+
+        // SAVE UPLOADED IMAGE
         private async Task<string?> SavePhoto(IFormFile? photo)
         {
             if (photo == null)

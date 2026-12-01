@@ -1,5 +1,4 @@
-﻿
-using ThirdSpace.Models.Marketplace;
+﻿using ThirdSpace.Models.Marketplace;
 
 namespace ThirdSpace.Interfaces
 {
@@ -19,5 +18,10 @@ namespace ThirdSpace.Interfaces
         Task<List<ChatMessage>> GetMessagesAsync(int chatId);
 
         Task AddMessageAsync(ChatMessage message);
+
+        // NOTIFICATIONS
+        Task<int> GetUnreadMessageCountAsync(string userId);
+
+        Task MarkMessagesAsReadAsync(int chatId, string userId);
     }
 }

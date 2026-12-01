@@ -1,11 +1,10 @@
-﻿
-using ThirdSpace.Models.Marketplace;
+﻿using ThirdSpace.Models.Marketplace;
 
 namespace ThirdSpace.Interfaces
 {
-    public interface IListingRepository
+    public interface IListingRepository : IRepository<Listing>
     {
-        Task<List<Listing>> GetAllAsync();
+        new Task<List<Listing>> GetAllAsync();
 
         Task<List<Listing>> SearchAsync(
             string? query,
@@ -14,10 +13,6 @@ namespace ThirdSpace.Interfaces
             decimal? maxPrice);
 
         Task<List<Listing>> GetBySellerAsync(string sellerId);
-
-        Task<Listing?> GetByIdAsync(int id);
-
-        Task AddAsync(Listing listing);
 
         Task UpdateAsync(Listing listing);
     }

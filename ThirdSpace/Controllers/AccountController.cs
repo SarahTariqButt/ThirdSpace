@@ -185,6 +185,10 @@ namespace ThirdSpace.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            // Clear all temporary session data
+            HttpContext.Session.Clear();
+
+            // Sign out the current user
             await _signInManager.SignOutAsync();
 
             return RedirectToAction("Login", "Account");

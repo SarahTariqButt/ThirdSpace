@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\User\\source\\repos\\ThirdSpace-GitHub\\ThirdSpace\\ThirdSpace.csproj": {}
+    "C:\\Users\\User\\OneDrive\\Desktop\\ThirdSpace-Clone\\ThirdSpace\\ThirdSpace.csproj": {}
   },
   "projects": {
-    "C:\\Users\\User\\source\\repos\\ThirdSpace-GitHub\\ThirdSpace\\ThirdSpace.csproj": {
+    "C:\\Users\\User\\OneDrive\\Desktop\\ThirdSpace-Clone\\ThirdSpace\\ThirdSpace.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\User\\source\\repos\\ThirdSpace-GitHub\\ThirdSpace\\ThirdSpace.csproj",
+        "projectUniqueName": "C:\\Users\\User\\OneDrive\\Desktop\\ThirdSpace-Clone\\ThirdSpace\\ThirdSpace.csproj",
         "projectName": "ThirdSpace",
-        "projectPath": "C:\\Users\\User\\source\\repos\\ThirdSpace-GitHub\\ThirdSpace\\ThirdSpace.csproj",
+        "projectPath": "C:\\Users\\User\\OneDrive\\Desktop\\ThirdSpace-Clone\\ThirdSpace\\ThirdSpace.csproj",
         "packagesPath": "C:\\Users\\User\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\User\\source\\repos\\ThirdSpace-GitHub\\ThirdSpace\\obj\\",
+        "outputPath": "C:\\Users\\User\\OneDrive\\Desktop\\ThirdSpace-Clone\\ThirdSpace\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

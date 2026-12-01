@@ -8,28 +8,39 @@
     var chats = Model.ToList();
 
     int? selectedChatId = ViewBag.SelectedChatId;
+
     string currentUserId = ViewBag.UserId ?? "";
 
     var messages = ViewBag.Messages as IEnumerable<ChatMessage>
         ?? Enumerable.Empty<ChatMessage>();
 
-    var selectedChat = chats.FirstOrDefault(c => c.Id == selectedChatId);
+    var selectedChat = chats.FirstOrDefault(
+        c => c.Id == selectedChatId);
 }
 
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
+
 <head>
+
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
 
     <title>@ViewData["Title"] - ThirdSpace</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" />
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet" />
+
 </head>
 
 <body class="bg-black text-light">
 
+    <!-- HEADER -->
     <header class="navbar bg-dark border-bottom border-secondary px-3 px-lg-4 py-2">
 
         <a asp-controller="Home"
@@ -39,23 +50,37 @@
             <img src="~/images/logo.png"
                  alt="ThirdSpace"
                  width="140" />
+
         </a>
 
-        <a asp-controller="Marketplace"
-           asp-action="CreateListings"
-           class="btn btn-info btn-sm fw-semibold rounded-pill px-3">
+        <div class="d-flex align-items-center gap-4">
 
-            <i class="bi bi-plus-lg me-1"></i>Sell Item
-        </a>
+            @await Component.InvokeAsync("Notifications")
+
+            <a asp-controller="Marketplace"
+               asp-action="CreateListings"
+               class="btn btn-info btn-sm fw-semibold rounded-pill px-3">
+
+                <i class="bi bi-plus-lg me-1"></i>
+                Sell Item
+
+            </a>
+
+        </div>
 
     </header>
 
+
     <div class="container-fluid px-0">
+
         <div class="row g-0">
 
+            <!-- MARKETPLACE SIDEBAR -->
             <aside class="col-lg-3 col-xl-2 bg-dark border-end border-secondary p-3">
 
-                <h5 class="fw-bold mb-3">Marketplace</h5>
+                <h5 class="fw-bold mb-3">
+                    Marketplace
+                </h5>
 
                 <nav class="nav flex-column gap-2">
 
@@ -63,34 +88,44 @@
                        asp-action="Index"
                        class="nav-link rounded-3 text-light">
 
-                        <i class="bi bi-grid me-2"></i>Browse All
+                        <i class="bi bi-grid me-2"></i>
+                        Browse All
+
                     </a>
 
                     <a asp-controller="Marketplace"
                        asp-action="SearchListings"
                        class="nav-link rounded-3 text-light">
 
-                        <i class="bi bi-search me-2"></i>Search Listings
+                        <i class="bi bi-search me-2"></i>
+                        Search Listings
+
                     </a>
 
                     <a asp-controller="Marketplace"
                        asp-action="YourListings"
                        class="nav-link rounded-3 text-light">
 
-                        <i class="bi bi-bag me-2"></i>Your Listings
+                        <i class="bi bi-bag me-2"></i>
+                        Your Listings
+
                     </a>
 
                     <a asp-controller="Marketplace"
                        asp-action="Chats"
                        class="nav-link rounded-3 bg-info bg-opacity-25 text-info">
 
-                        <i class="bi bi-chat-dots me-2"></i>Chats with Sellers
+                        <i class="bi bi-chat-dots me-2"></i>
+                        Chats with Sellers
+
                     </a>
 
                 </nav>
 
             </aside>
 
+
+            <!-- MAIN CONTENT -->
             <main class="col-lg-9 col-xl-10 p-3 p-md-4 min-vh-100">
 
                 <div class="mb-4">
@@ -99,12 +134,22 @@
                         Chats with Sellers
                     </h2>
 
-                    <p class="text-secondary">
+                    <p class="text-secondary mb-2">
                         Conversations about Marketplace items.
                     </p>
 
+                    <!-- SIGNALR CONNECTION STATUS -->
+                    <span id="connectionStatus"
+                          class="badge text-bg-secondary">
+
+                        Connecting...
+
+                    </span>
+
                 </div>
 
+
+                <!-- SERVER ERROR MESSAGE -->
                 @if (TempData["Error"] != null)
                 {
                     <div class="alert alert-danger">
@@ -112,8 +157,42 @@
                     </div>
                 }
 
+
+                <!-- AJAX ERROR MESSAGE -->
+                <div id="chatError"
+                     class="alert alert-danger d-none"
+                     role="alert">
+                </div>
+
+
+                <!-- NEW CONVERSATION NOTIFICATION -->
+                <div id="newConversationAlert"
+                     class="alert alert-info d-none">
+
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+
+                        <span>
+                            <i class="bi bi-chat-dots me-2"></i>
+                            You have a message in another conversation.
+                        </span>
+
+                        <a id="openNewConversation"
+                           asp-controller="Marketplace"
+                           asp-action="Chats"
+                           class="btn btn-info btn-sm">
+
+                            View Chat
+
+                        </a>
+
+                    </div>
+
+                </div>
+
+
                 <div class="row g-3">
 
+                    <!-- CONVERSATION LIST -->
                     <div class="col-md-4">
 
                         <section class="card bg-dark border-secondary rounded-4 h-100 p-3">
@@ -122,102 +201,158 @@
                                 Conversations
                             </h5>
 
-                            @if (chats.Any())
-                            {
-                                <div class="list-group list-group-flush">
+                            <div id="conversationList">
 
-                                    @foreach (var chat in chats)
-                                    {
-                                        var otherUser = chat.BuyerId == currentUserId
-                                        ? chat.Seller
-                                        : chat.Buyer;
+                                @if (chats.Any())
+                                {
+                                    <div class="list-group list-group-flush">
 
-                                        var otherUserName = otherUser?.Name
-                                        ?? otherUser?.UserName
-                                        ?? "User";
+                                        @foreach (var chat in chats)
+                                        {
+                                            var otherUser =
+                                            chat.BuyerId == currentUserId
+                                            ? chat.Seller
+                                            : chat.Buyer;
 
-                                        <a asp-controller="Marketplace"
-                                           asp-action="Chats"
-                                           asp-route-id="@chat.Id"
-                                           class="list-group-item list-group-item-action bg-dark text-light border-secondary @(selectedChatId == chat.Id ? "border-info" : "")">
+                                            var otherUserName =
+                                            otherUser?.Name
+                                            ?? otherUser?.UserName
+                                            ?? "User";
 
-                                            <div class="d-flex gap-2 align-items-start">
+                                            <a asp-controller="Marketplace"
+                                               asp-action="Chats"
+                                               asp-route-id="@chat.Id"
+                                               data-chat-id="@chat.Id"
+                                               class="conversation-link list-group-item list-group-item-action bg-dark text-light border-secondary @(selectedChatId == chat.Id ? "border-info" : "")">
 
-                                                <i class="bi bi-person-circle fs-3"></i>
+                                                <div class="d-flex gap-2 align-items-start">
 
-                                                <div class="overflow-hidden">
+                                                    <i class="bi bi-person-circle fs-3"></i>
 
-                                                    <strong class="d-block text-truncate">
-                                                        @otherUserName
-                                                    </strong>
+                                                    <div class="overflow-hidden flex-grow-1">
 
-                                                    <small class="d-block text-info text-truncate">
-                                                        @chat.Listing?.Title
-                                                    </small>
+                                                        <strong class="d-block text-truncate">
 
-                                                    <small class="text-secondary">
-                                                        @chat.CreatedAt.ToString("dd MMM yyyy")
-                                                    </small>
+                                                            @otherUserName
+
+                                                        </strong>
+
+                                                        <small class="d-block text-info text-truncate">
+
+                                                            @chat.Listing?.Title
+
+                                                        </small>
+
+                                                        <small class="text-secondary">
+
+                                                            @chat.CreatedAt.ToString("dd MMM yyyy")
+
+                                                        </small>
+
+                                                    </div>
+
+                                                    <!-- NEW MESSAGE INDICATOR -->
+                                                    <span class="new-message-badge badge rounded-pill bg-info text-dark d-none">
+
+                                                        New
+
+                                                    </span>
 
                                                 </div>
 
-                                            </div>
+                                            </a>
+                                        }
 
-                                        </a>
-                                    }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="text-secondary small mb-0">
 
-                                </div>
-                            }
-                            else
-                            {
-                                <p class="text-secondary small mb-0">
-                                    No conversations yet. Open a listing
-                                    and select Chat with Seller.
-                                </p>
-                            }
+                                        No conversations yet. Open a listing
+                                        and select Chat with Seller.
+
+                                    </p>
+                                }
+
+                            </div>
 
                         </section>
 
                     </div>
 
+
+                    <!-- SELECTED CONVERSATION -->
                     <div class="col-md-8">
 
                         <section class="card bg-dark border-secondary rounded-4 h-100 p-3">
 
                             @if (selectedChat != null)
                             {
+                                var otherParticipant =
+                                selectedChat.BuyerId == currentUserId
+                                ? selectedChat.Seller
+                                : selectedChat.Buyer;
+
+                                var participantName =
+                                otherParticipant?.Name
+                                ?? otherParticipant?.UserName
+                                ?? "User";
+
+
+                                <!-- CHAT HEADER -->
                                 <div class="border-bottom border-secondary pb-3 mb-3">
 
-                                    <h5 class="mb-1">
-                                        Conversation
-                                    </h5>
+                                    <div class="d-flex align-items-center gap-3">
 
-                                    <small class="text-info">
-                                        @selectedChat.Listing?.Title
-                                    </small>
+                                        <i class="bi bi-person-circle fs-1 text-info"></i>
+
+                                        <div>
+
+                                            <h5 class="mb-1">
+
+                                                @participantName
+
+                                            </h5>
+
+                                            <small class="text-info">
+
+                                                @selectedChat.Listing?.Title
+
+                                            </small>
+
+                                        </div>
+
+                                    </div>
 
                                 </div>
 
-                                <div class="d-flex flex-column gap-3 mb-4"
+
+                                <!-- MESSAGE CONTAINER -->
+                                <div id="messageContainer"
+                                     class="d-flex flex-column gap-3 mb-4"
                                      style="min-height: 300px; max-height: 450px; overflow-y: auto;">
 
                                     @if (messages.Any())
                                     {
                                         @foreach (var message in messages)
                                         {
-                                            bool isMine = message.SenderId == currentUserId;
+                                            bool isMine =
+                                            message.SenderId == currentUserId;
 
-                                            <div class="d-flex @(isMine ? "justify-content-end" : "justify-content-start")">
+                                            <div class="chat-message d-flex @(isMine ? "justify-content-end" : "justify-content-start")"
+                                                 data-message-id="@message.Id">
 
                                                 <div class="rounded-4 border px-3 py-2 @(isMine ? "border-info bg-info bg-opacity-10" : "border-secondary bg-body-tertiary")"
                                                      style="max-width: 80%; overflow-wrap: anywhere;">
 
-                                                    <div>
-                                                        @message.Content
-                                                    </div>
+                                                    <div style="white-space: pre-wrap;">@message.Content</div>
 
-                                                    <small class="d-block text-secondary mt-1 text-end">
+                                                    <small class="message-time d-block text-secondary mt-1 text-end"
+                                                           data-utc-time="@DateTime.SpecifyKind(message.SentAt, DateTimeKind.Utc).ToString("O")">
+
                                                         @message.SentAt.ToLocalTime().ToString("dd MMM, hh:mm tt")
+
                                                     </small>
 
                                                 </div>
@@ -227,12 +362,16 @@
                                     }
                                     else
                                     {
-                                        <div class="text-center text-secondary my-auto">
+                                        <div id="emptyMessages"
+                                             class="text-center text-secondary my-auto">
 
                                             <i class="bi bi-chat-square-text fs-1"></i>
 
                                             <p class="mt-2">
-                                                No messages yet. Start the conversation.
+
+                                                No messages yet.
+                                                Start the conversation.
+
                                             </p>
 
                                         </div>
@@ -240,7 +379,10 @@
 
                                 </div>
 
-                                <form asp-controller="Marketplace"
+
+                                <!-- SEND MESSAGE FORM -->
+                                <form id="sendMessageForm"
+                                      asp-controller="Marketplace"
                                       asp-action="SendMessage"
                                       method="post"
                                       class="mt-auto">
@@ -254,15 +396,19 @@
                                     <div class="input-group">
 
                                         <input type="text"
+                                               id="messageInput"
                                                name="content"
                                                class="form-control bg-body-tertiary"
                                                placeholder="Type a message..."
                                                maxlength="2000"
                                                required
+                                               autocomplete="off"
                                                aria-label="Message" />
 
-                                        <button type="submit"
-                                                class="btn btn-info">
+                                        <button id="sendButton"
+                                                type="submit"
+                                                class="btn btn-info px-3"
+                                                aria-label="Send message">
 
                                             <i class="bi bi-send"></i>
 
@@ -279,11 +425,15 @@
                                     <i class="bi bi-chat-dots fs-1 text-secondary"></i>
 
                                     <h5 class="mt-3">
+
                                         Select a conversation
+
                                     </h5>
 
                                     <p class="text-secondary">
+
                                         Messages will appear here.
+
                                     </p>
 
                                 </div>
@@ -298,9 +448,1177 @@
             </main>
 
         </div>
+
     </div>
 
+
+    <!-- CURRENT CHAT CONFIGURATION -->
+    <div id="chatConfig"
+         data-user-id="@currentUserId"
+         data-chat-id="@selectedChatId"
+         data-hub-url="@Url.Content("~/chatHub")"
+         data-chats-url="@Url.Action("Chats", "Marketplace")"
+         data-mark-read-url="@Url.Action("MarkAsRead", "Marketplace")"
+         class="d-none">
+    </div>
+
+
+    <!-- BOOTSTRAP -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- JQUERY -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <!-- SIGNALR IS LOADED BY THE NOTIFICATIONS COMPONENT -->
+
+
+    <script>
+
+        $(document).ready(function () {
+
+            const config =
+                document.getElementById("chatConfig");
+
+            const currentUserId =
+                config.dataset.userId;
+
+            const selectedChatId =
+                Number(config.dataset.chatId || 0);
+
+            const hubUrl =
+                config.dataset.hubUrl;
+
+            const chatsUrl =
+                config.dataset.chatsUrl;
+
+            const markReadUrl =
+                config.dataset.markReadUrl;
+
+
+            // PREVENT DUPLICATE MESSAGES
+            const displayedMessageIds = new Set();
+
+            $(".chat-message").each(function () {
+
+                displayedMessageIds.add(
+                    String($(this).attr("data-message-id"))
+                );
+
+            });
+
+
+            // FIND CONVERSATION BY ID
+            function findConversation(chatId) {
+
+                return $(".conversation-link")
+                    .filter(function () {
+
+                        return Number(
+                            $(this).attr("data-chat-id")
+                        ) === Number(chatId);
+
+                    });
+
+            }
+
+
+            // SCROLL TO LATEST MESSAGE
+            function scrollToBottom() {
+
+                const container =
+                    document.getElementById("messageContainer");
+
+                if (container) {
+
+                    container.scrollTop =
+                        container.scrollHeight;
+
+                }
+
+            }
+
+
+            // FORMAT MESSAGE TIME
+            function formatTime(value) {
+
+                const date = new Date(value);
+
+                if (Number.isNaN(date.getTime())) {
+
+                    return "";
+
+                }
+
+                return date.toLocaleString("en-GB", {
+
+                    day: "2-digit",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true
+
+                });
+
+            }
+
+
+            // FORMAT EXISTING MESSAGE TIMES
+            $(".message-time").each(function () {
+
+                const time =
+                    $(this).attr("data-utc-time");
+
+                if (time) {
+
+                    $(this).text(formatTime(time));
+
+                }
+
+            });
+
+
+            // DISPLAY ERROR
+            function showError(message) {
+
+                $("#chatError")
+                    .removeClass("d-none")
+                    .text(message);
+
+            }
+
+
+            // CLEAR ERROR
+            function clearError() {
+
+                $("#chatError")
+                    .addClass("d-none")
+                    .text("");
+
+            }
+
+
+            // MARK CURRENT CONVERSATION AS READ
+            let markingAsRead = false;
+
+            let markAgain = false;
+
+
+            async function markMessagesAsRead() {
+
+                // ONLY MARK MESSAGES IN THE OPEN AND VISIBLE CHAT
+                if (selectedChatId <= 0 ||
+                    document.visibilityState !== "visible") {
+
+                    return;
+
+                }
+
+
+                const token = $("#sendMessageForm")
+                    .find('input[name="__RequestVerificationToken"]')
+                    .first()
+                    .val();
+
+
+                if (!token) {
+
+                    return;
+
+                }
+
+
+                markAgain = true;
+
+
+                // AVOID OVERLAPPING REQUESTS
+                if (markingAsRead) {
+
+                    return;
+
+                }
+
+
+                markingAsRead = true;
+
+                try {
+
+                    while (markAgain &&
+                           document.visibilityState === "visible") {
+
+                        markAgain = false;
+
+
+                        const response = await $.ajax({
+
+                            url: markReadUrl,
+
+                            type: "POST",
+
+                            dataType: "json",
+
+                            data: {
+
+                                chatId: selectedChatId,
+
+                                __RequestVerificationToken: token
+
+                            },
+
+                            headers: {
+
+                                "X-Requested-With": "XMLHttpRequest"
+
+                            }
+
+                        });
+
+
+                        if (!response.success) {
+
+                            throw new Error(
+                                "Unable to mark messages as read."
+                            );
+
+                        }
+
+
+                        // REMOVE CURRENT CONVERSATION'S NEW BADGE
+                        findConversation(selectedChatId)
+                            .find(".new-message-badge")
+                            .addClass("d-none");
+
+                    }
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "MarkAsRead failed:",
+                        error
+                    );
+
+                }
+                finally {
+
+                    markingAsRead = false;
+
+                }
+
+            }
+
+
+            // ADD MESSAGE TO SELECTED CONVERSATION
+            function appendMessage(message) {
+
+                if (!message || !message.id) {
+
+                    return;
+
+                }
+
+
+                if (Number(message.chatId) !== selectedChatId) {
+
+                    return;
+
+                }
+
+
+                const messageId =
+                    String(message.id);
+
+
+                // IGNORE DUPLICATE MESSAGE
+                if (displayedMessageIds.has(messageId)) {
+
+                    return;
+
+                }
+
+
+                const container =
+                    $("#messageContainer");
+
+
+                if (!container.length) {
+
+                    return;
+
+                }
+
+
+                displayedMessageIds.add(messageId);
+
+
+                // REMOVE EMPTY CHAT PLACEHOLDER
+                $("#emptyMessages").remove();
+
+
+                const isMine =
+                    String(message.senderId) === currentUserId;
+
+
+                // MESSAGE ROW
+                const messageRow = $("<div>")
+
+                    .addClass(
+                        "chat-message d-flex " +
+                        (isMine
+                            ? "justify-content-end"
+                            : "justify-content-start")
+                    )
+
+                    .attr(
+                        "data-message-id",
+                        messageId
+                    );
+
+
+                // MESSAGE BUBBLE
+                const bubble = $("<div>")
+
+                    .addClass(
+                        "rounded-4 border px-3 py-2 " +
+                        (isMine
+                            ? "border-info bg-info bg-opacity-10"
+                            : "border-secondary bg-body-tertiary")
+                    )
+
+                    .css({
+
+                        "max-width": "80%",
+
+                        "overflow-wrap": "anywhere"
+
+                    });
+
+
+                // MESSAGE CONTENT
+                const content = $("<div>")
+
+                    .css(
+                        "white-space",
+                        "pre-wrap"
+                    )
+
+                    .text(message.content);
+
+
+                // MESSAGE TIMESTAMP
+                const timestamp = $("<small>")
+
+                    .addClass(
+                        "message-time d-block text-secondary mt-1 text-end"
+                    )
+
+                    .attr(
+                        "data-utc-time",
+                        message.sentAt
+                    )
+
+                    .text(
+                        formatTime(message.sentAt)
+                    );
+
+
+                bubble.append(content);
+
+                bubble.append(timestamp);
+
+                messageRow.append(bubble);
+
+                container.append(messageRow);
+
+
+                // KEEP MESSAGES IN ID ORDER
+                const rows = container
+                    .find(".chat-message")
+                    .get();
+
+                rows.sort(function (a, b) {
+
+                    return Number(a.dataset.messageId)
+                        - Number(b.dataset.messageId);
+
+                });
+
+                rows.forEach(function (row) {
+
+                    container.append(row);
+
+                });
+
+
+                scrollToBottom();
+
+            }
+
+
+            // UPDATE CONVERSATION LIST
+            // MESSAGE PREVIEW IS REMOVED
+            function updateConversationList(message) {
+
+                const chatId =
+                    Number(message.chatId);
+
+
+                const conversation =
+                    findConversation(chatId);
+
+
+                const isIncoming =
+                    String(message.senderId) !== currentUserId;
+
+
+                const isCurrentlyViewing =
+                    chatId === selectedChatId &&
+                    document.visibilityState === "visible";
+
+
+                if (conversation.length) {
+
+                    // MOVE RECENT CONVERSATION TO TOP
+                    conversation.prependTo(
+                        conversation.parent()
+                    );
+
+
+                    // SHOW NEW MESSAGE BADGE
+                    if (isIncoming &&
+                        !isCurrentlyViewing) {
+
+                        conversation
+                            .find(".new-message-badge")
+                            .removeClass("d-none");
+
+                    }
+
+                }
+
+
+                // NOTIFY ABOUT ANOTHER CONVERSATION
+                if (isIncoming &&
+                    chatId !== selectedChatId) {
+
+                    const url = new URL(
+                        chatsUrl,
+                        window.location.href
+                    );
+
+                    url.searchParams.set(
+                        "id",
+                        chatId
+                    );
+
+                    $("#openNewConversation")
+                        .attr(
+                            "href",
+                            url.toString()
+                        );
+
+                    $("#newConversationAlert")
+                        .removeClass("d-none");
+
+                }
+
+            }
+
+
+            // UPDATE SIGNALR CONNECTION STATUS
+            function setConnectionStatus(
+                text,
+                badgeClass
+            ) {
+
+                $("#connectionStatus")
+
+                    .removeClass(
+                        "text-bg-secondary " +
+                        "text-bg-success " +
+                        "text-bg-warning " +
+                        "text-bg-danger"
+                    )
+
+                    .addClass(badgeClass)
+
+                    .text(text);
+
+            }
+
+
+            // SYNCHRONIZE CHAT HISTORY
+            // RECOVER MESSAGES MISSED DURING DISCONNECTION
+            let refreshing = false;
+
+            let refreshAgain = false;
+
+
+            async function syncChatHistory() {
+
+                refreshAgain = true;
+
+
+                if (refreshing) {
+
+                    return;
+
+                }
+
+
+                refreshing = true;
+
+                try {
+
+                    while (refreshAgain) {
+
+                        refreshAgain = false;
+
+
+                        const url = new URL(
+                            chatsUrl,
+                            window.location.href
+                        );
+
+
+                        if (selectedChatId > 0) {
+
+                            url.searchParams.set(
+                                "id",
+                                selectedChatId
+                            );
+
+                        }
+
+
+                        const response = await fetch(
+
+                            url.toString(),
+
+                            {
+
+                                credentials: "same-origin",
+
+                                cache: "no-store"
+
+                            }
+
+                        );
+
+
+                        if (!response.ok ||
+                            response.redirected) {
+
+                            throw new Error(
+                                "Unable to synchronize chat."
+                            );
+
+                        }
+
+
+                        const html =
+                            await response.text();
+
+
+                        const page = new DOMParser()
+                            .parseFromString(
+                                html,
+                                "text/html"
+                            );
+
+
+                        // RESTORE MISSED MESSAGES
+                        const freshMessages =
+                            page.querySelectorAll(
+                                "#messageContainer .chat-message"
+                            );
+
+
+                        const messageContainer =
+                            document.getElementById(
+                                "messageContainer"
+                            );
+
+
+                        if (messageContainer) {
+
+                            freshMessages.forEach(function (row) {
+
+                                const id =
+                                    String(row.dataset.messageId);
+
+
+                                if (displayedMessageIds.has(id)) {
+
+                                    return;
+
+                                }
+
+
+                                displayedMessageIds.add(id);
+
+                                $("#emptyMessages").remove();
+
+
+                                const importedRow =
+                                    document.importNode(
+                                        row,
+                                        true
+                                    );
+
+
+                                const time =
+                                    importedRow.querySelector(
+                                        ".message-time"
+                                    );
+
+
+                                if (time &&
+                                    time.dataset.utcTime) {
+
+                                    time.textContent =
+                                        formatTime(
+                                            time.dataset.utcTime
+                                        );
+
+                                }
+
+
+                                messageContainer.appendChild(
+                                    importedRow
+                                );
+
+                            });
+
+
+                            // KEEP MESSAGES IN ID ORDER
+                            const rows = Array.from(
+
+                                messageContainer.querySelectorAll(
+                                    ".chat-message"
+                                )
+
+                            );
+
+
+                            rows.sort(function (a, b) {
+
+                                return Number(a.dataset.messageId)
+                                    - Number(b.dataset.messageId);
+
+                            });
+
+
+                            rows.forEach(function (row) {
+
+                                messageContainer.appendChild(row);
+
+                            });
+
+                        }
+
+
+                        // ADD NEW CONVERSATIONS
+                        const freshLinks =
+                            page.querySelectorAll(
+                                "#conversationList .conversation-link"
+                            );
+
+
+                        freshLinks.forEach(function (link) {
+
+                            const id =
+                                link.dataset.chatId;
+
+
+                            if (findConversation(id).length) {
+
+                                return;
+
+                            }
+
+
+                            let list = $("#conversationList")
+                                .find(".list-group");
+
+
+                            if (!list.length) {
+
+                                $("#conversationList").empty();
+
+
+                                list = $("<div>")
+
+                                    .addClass(
+                                        "list-group list-group-flush"
+                                    )
+
+                                    .appendTo(
+                                        "#conversationList"
+                                    );
+
+                            }
+
+
+                            const importedLink =
+                                document.importNode(
+                                    link,
+                                    true
+                                );
+
+
+                            importedLink.classList.remove(
+                                "border-info"
+                            );
+
+
+                            list.prepend(importedLink);
+
+                        });
+
+                    }
+
+
+                    scrollToBottom();
+
+
+                    // MARK SYNCHRONIZED MESSAGES AS READ
+                    await markMessagesAsRead();
+
+                }
+                catch (error) {
+
+                    console.error(
+                        "Chat synchronization failed:",
+                        error
+                    );
+
+                }
+                finally {
+
+                    refreshing = false;
+
+                    if (refreshAgain) {
+
+                        syncChatHistory();
+
+                    }
+
+                }
+
+            }
+
+
+            // INITIAL PAGE SETUP
+            scrollToBottom();
+
+
+            // MARK MESSAGES AS READ WHEN CHAT OPENS
+            markMessagesAsRead();
+
+
+            // MARK MESSAGES AS READ WHEN RETURNING TO TAB
+            document.addEventListener(
+
+                "visibilitychange",
+
+                function () {
+
+                    if (document.visibilityState === "visible") {
+
+                        syncChatHistory();
+
+                    }
+
+                }
+
+            );
+
+
+            // AJAX: SEND CHAT MESSAGE
+            $("#sendMessageForm").on(
+
+                "submit",
+
+                function (event) {
+
+                    event.preventDefault();
+
+
+                    const form =
+                        $(this);
+
+
+                    const input =
+                        $("#messageInput");
+
+
+                    const sendButton =
+                        $("#sendButton");
+
+
+                    const content = String(
+
+                        input.val() || ""
+
+                    ).trim();
+
+
+                    if (sendButton.prop("disabled")) {
+
+                        return;
+
+                    }
+
+
+                    if (!content) {
+
+                        showError(
+                            "Please enter a message."
+                        );
+
+                        return;
+
+                    }
+
+
+                    if (content.length > 2000) {
+
+                        showError(
+                            "Message cannot exceed 2000 characters."
+                        );
+
+                        return;
+
+                    }
+
+
+                    clearError();
+
+
+                    // DISABLE SEND BUTTON WHILE SAVING
+                    sendButton
+
+                        .prop(
+                            "disabled",
+                            true
+                        )
+
+                        .html(
+                            '<span class="spinner-border spinner-border-sm"></span>'
+                        );
+
+
+                    $.ajax({
+
+                        url: form.attr("action"),
+
+                        type: "POST",
+
+                        data: form.serialize(),
+
+                        dataType: "json",
+
+                        headers: {
+
+                            "X-Requested-With": "XMLHttpRequest"
+
+                        },
+
+
+                        success: function (response) {
+
+                            if (!response.success) {
+
+                                showError(
+                                    response.message ||
+                                    "Unable to send message."
+                                );
+
+                                return;
+
+                            }
+
+
+                            // DISPLAY SAVED MESSAGE
+                            appendMessage(
+                                response.message
+                            );
+
+
+                            updateConversationList(
+                                response.message
+                            );
+
+
+                            // CLEAR SENT MESSAGE
+                            if (String(input.val() || "").trim()
+                                === content) {
+
+                                input.val("");
+
+                            }
+
+
+                            input.trigger("focus");
+
+                        },
+
+
+                        error: function (xhr) {
+
+                            showError(
+
+                                xhr.responseJSON?.message ||
+
+                                "Unable to confirm that the message was sent. Check the conversation before retrying."
+
+                            );
+
+
+                            syncChatHistory();
+
+                        },
+
+
+                        complete: function () {
+
+                            sendButton
+
+                                .prop(
+                                    "disabled",
+                                    false
+                                )
+
+                                .html(
+                                    '<i class="bi bi-send"></i>'
+                                );
+
+                        }
+
+                    });
+
+                }
+
+            );
+
+
+            // CHECK SIGNALR LIBRARY
+            if (typeof signalR === "undefined") {
+
+                setConnectionStatus(
+
+                    "Live chat unavailable",
+
+                    "text-bg-danger"
+
+                );
+
+                return;
+
+            }
+
+
+            // CREATE CHAT SIGNALR CONNECTION
+            const connection =
+                new signalR.HubConnectionBuilder()
+
+                    .withUrl(hubUrl)
+
+                    .withAutomaticReconnect()
+
+                    .build();
+
+
+            // RECEIVE MESSAGE IN REAL TIME
+            connection.on(
+
+                "ReceiveMessage",
+
+                async function (message) {
+
+                    if (!message || !message.chatId) {
+
+                        return;
+
+                    }
+
+
+                    // DISPLAY MESSAGE
+                    appendMessage(message);
+
+
+                    // UPDATE CONVERSATION LIST
+                    updateConversationList(message);
+
+
+                    // ADD NEW CONVERSATION IF REQUIRED
+                    const exists =
+                        findConversation(message.chatId).length > 0;
+
+
+                    if (!exists) {
+
+                        await syncChatHistory();
+
+                        updateConversationList(message);
+
+                    }
+
+
+                    // MARK NEW INCOMING MESSAGE AS READ
+                    // ONLY IF THE RECIPIENT IS VIEWING THIS CHAT
+                    if (Number(message.chatId) === selectedChatId &&
+
+                        String(message.senderId) !== currentUserId &&
+
+                        document.visibilityState === "visible") {
+
+                        markMessagesAsRead();
+
+                    }
+
+                }
+
+            );
+
+
+            // START SIGNALR CONNECTION
+            let retryTimer = null;
+
+
+            async function startSignalR() {
+
+                if (connection.state !==
+                    signalR.HubConnectionState.Disconnected) {
+
+                    return;
+
+                }
+
+
+                try {
+
+                    await connection.start();
+
+
+                    setConnectionStatus(
+
+                        "Live chat connected",
+
+                        "text-bg-success"
+
+                    );
+
+
+                    console.log(
+
+                        "ChatHub connected successfully."
+
+                    );
+
+
+                    await syncChatHistory();
+
+                }
+                catch (error) {
+
+                    setConnectionStatus(
+
+                        "Connection failed — retrying",
+
+                        "text-bg-danger"
+
+                    );
+
+
+                    console.error(
+
+                        "ChatHub connection failed:",
+
+                        error
+
+                    );
+
+
+                    clearTimeout(retryTimer);
+
+
+                    retryTimer = setTimeout(
+
+                        startSignalR,
+
+                        5000
+
+                    );
+
+                }
+
+            }
+
+
+            // SIGNALR RECONNECTING
+            connection.onreconnecting(function () {
+
+                setConnectionStatus(
+
+                    "Reconnecting...",
+
+                    "text-bg-warning"
+
+                );
+
+            });
+
+
+            // SIGNALR RECONNECTED
+            connection.onreconnected(function () {
+
+                setConnectionStatus(
+
+                    "Live chat connected",
+
+                    "text-bg-success"
+
+                );
+
+
+                syncChatHistory();
+
+            });
+
+
+            // SIGNALR CONNECTION CLOSED
+            connection.onclose(function () {
+
+                setConnectionStatus(
+
+                    "Disconnected — retrying",
+
+                    "text-bg-danger"
+
+                );
+
+
+                clearTimeout(retryTimer);
+
+
+                retryTimer = setTimeout(
+
+                    startSignalR,
+
+                    5000
+
+                );
+
+            });
+
+
+            // START CHAT HUB
+            startSignalR();
+
+        });
+
+    </script>
 
 </body>
 </html>

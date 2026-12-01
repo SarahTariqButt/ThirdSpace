@@ -1,0 +1,321 @@
+﻿@model ThirdSpace.ViewModels.NotificationViewModel
+
+<div class="dropdown">
+
+    <button type="button"
+            id="notificationMenuButton"
+            class="btn border-0 text-light fs-4 position-relative p-0"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            aria-label="Notifications">
+
+        <i class="bi bi-bell"></i>
+
+        <span id="notificationCount"
+              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger @(Model.TotalCount > 0 ? "" : "d-none")"
+              style="font-size: 10px;">
+
+            @Model.TotalCount
+
+        </span>
+
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end bg-dark text-light border-secondary shadow rounded-3 p-2"
+         style="min-width: 280px;">
+
+        <h6 class="dropdown-header text-light fw-bold">
+            Notifications
+        </h6>
+
+        <hr class="dropdown-divider border-secondary" />
+
+        <!-- FRIEND REQUESTS -->
+        <a asp-controller="Explore"
+           asp-action="FriendRequests"
+           class="dropdown-item text-light rounded-3 py-3">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <i class="bi bi-person-plus fs-4 text-info"></i>
+
+                <div class="flex-grow-1">
+
+                    <div class="fw-semibold">
+                        Friend Requests
+                    </div>
+
+                    <small class="text-secondary">
+
+                        <span id="friendNotificationText">
+                            @Model.FriendRequestCount
+                        </span>
+
+                        pending requests
+
+                    </small>
+
+                </div>
+
+                <span id="friendNotificationCount"
+                      class="badge rounded-pill bg-danger @(Model.FriendRequestCount > 0 ? "" : "d-none")">
+
+                    @Model.FriendRequestCount
+
+                </span>
+
+            </div>
+
+        </a>
+
+        <hr class="dropdown-divider border-secondary" />
+
+        <!-- MARKETPLACE MESSAGES -->
+        <a asp-controller="Marketplace"
+           asp-action="Chats"
+           class="dropdown-item text-light rounded-3 py-3">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <i class="bi bi-chat-dots fs-4 text-info"></i>
+
+                <div class="flex-grow-1">
+
+                    <div class="fw-semibold">
+                        Marketplace Messages
+                    </div>
+
+                    <small class="text-secondary">
+
+                        <span id="chatNotificationText">
+                            @Model.UnreadMessageCount
+                        </span>
+
+                        unread messages
+
+                    </small>
+
+                </div>
+
+                <span id="chatNotificationCount"
+                      class="badge rounded-pill bg-danger @(Model.UnreadMessageCount > 0 ? "" : "d-none")">
+
+                    @Model.UnreadMessageCount
+
+                </span>
+
+            </div>
+
+        </a>
+
+    </div>
+
+</div>
+
+<script src="@("https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js")"></script>
+
+<script>
+
+    (function () {
+
+        if (window.notificationConnectionStarted) {
+            return;
+        }
+
+        if (typeof signalR === "undefined") {
+            return;
+        }
+
+        window.notificationConnectionStarted = true;
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('@Url.Content("~/notificationHub")')
+            .withAutomaticReconnect()
+            .build();
+
+
+        // UPDATE NOTIFICATION BADGE
+        function updateBadge(id, count) {
+
+            const badge = document.getElementById(id);
+
+            if (!badge) return;
+
+            badge.textContent = count;
+
+            badge.classList.toggle("d-none", count <= 0);
+
+        }
+
+
+        // UPDATE NOTIFICATION TEXT
+        function updateText(id, count) {
+
+            const element = document.getElementById(id);
+
+            if (element) {
+
+                element.textContent = count;
+
+            }
+
+        }
+
+
+        // UPDATE BOTH NOTIFICATION COUNTS
+        function updateCounts(friendCount, chatCount) {
+
+            friendCount = Number(friendCount) || 0;
+
+            chatCount = Number(chatCount) || 0;
+
+            updateBadge(
+                "notificationCount",
+                friendCount + chatCount
+            );
+
+            updateBadge(
+                "friendNotificationCount",
+                friendCount
+            );
+
+            updateBadge(
+                "chatNotificationCount",
+                chatCount
+            );
+
+            updateText(
+                "friendNotificationText",
+                friendCount
+            );
+
+            updateText(
+                "chatNotificationText",
+                chatCount
+            );
+
+        }
+
+
+        // FETCH LATEST COUNTS
+        let refreshing = false;
+        let refreshAgain = false;
+
+        async function refreshNotifications() {
+
+            refreshAgain = true;
+
+            if (refreshing) return;
+
+            if (connection.state !==
+                signalR.HubConnectionState.Connected) {
+
+                return;
+
+            }
+
+            refreshing = true;
+
+            try {
+
+                while (refreshAgain) {
+
+                    refreshAgain = false;
+
+                    const counts = await connection.invoke(
+                        "GetNotificationCounts"
+                    );
+
+                    updateCounts(
+                        counts.friendRequestCount,
+                        counts.unreadMessageCount
+                    );
+
+                }
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Unable to refresh notifications:",
+                    error
+                );
+
+            }
+            finally {
+
+                refreshing = false;
+
+            }
+
+        }
+
+
+        // FRIEND REQUEST NOTIFICATIONS
+        connection.on(
+            "UpdateNotificationCount",
+            refreshNotifications
+        );
+
+
+        // MARKETPLACE CHAT NOTIFICATIONS
+        connection.on(
+            "ChatNotificationsChanged",
+            refreshNotifications
+        );
+
+
+        // RECONNECT
+        connection.onreconnected(function () {
+
+            refreshNotifications();
+
+        });
+
+
+        connection.onclose(function () {
+
+            setTimeout(startConnection, 5000);
+
+        });
+
+
+        // START SIGNALR CONNECTION
+        async function startConnection() {
+
+            if (connection.state !==
+                signalR.HubConnectionState.Disconnected) {
+
+                return;
+
+            }
+
+            try {
+
+                await connection.start();
+
+                console.log(
+                    "NotificationHub connected successfully."
+                );
+
+                await refreshNotifications();
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Notification connection failed:",
+                    error
+                );
+
+                setTimeout(startConnection, 5000);
+
+            }
+
+        }
+
+        startConnection();
+
+    })();
+
+</script>

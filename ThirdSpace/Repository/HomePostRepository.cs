@@ -1,60 +1,62 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ThirdSpace.Data;
 using ThirdSpace.Interfaces;
 using ThirdSpace.Models.Home;
 
 namespace ThirdSpace.Repositories
 {
-    public class HomePostRepository : IHomePostRepository
+    public class HomePostRepository : Repository<Post>, IHomePostRepository
     {
-        private readonly ApplicationDbContext _context;
-
         public HomePostRepository(ApplicationDbContext context)
+            : base(context)
         {
-            _context = context;
         }
 
-        public async Task<List<Post>> GetAllAsync()
+        public new async Task<List<Post>> GetAllAsync()
         {
-            return await _context.HomePosts
+            return await _dbSet
                 .Include(p => p.User)
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
         }
 
+        async Task<IEnumerable<Post>> IRepository<Post>.GetAllAsync()
+        {
+            return await GetAllAsync();
+        }
+
         public async Task<List<Post>> GetByUserAsync(string userId)
         {
-            return await _context.HomePosts
+            return await _dbSet
                 .Include(p => p.User)
                 .Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
         }
 
-        public async Task<Post?> GetByIdAsync(int id)
+        public override async Task<Post?> GetByIdAsync(int id)
         {
-            return await _context.HomePosts
+            return await _dbSet
                 .Include(p => p.User)
                 .FirstOrDefaultAsync(p => p.Id == id);
         }
 
-        public async Task AddAsync(Post post)
+        public override async Task AddAsync(Post post)
         {
-            await _context.HomePosts.AddAsync(post);
-            await _context.SaveChangesAsync();
+            await base.AddAsync(post);
+            await SaveAsync();
         }
 
         public async Task UpdateAsync(Post post)
         {
-            _context.HomePosts.Update(post);
-            await _context.SaveChangesAsync();
+            base.Update(post);
+            await SaveAsync();
         }
 
         public async Task DeleteAsync(Post post)
         {
-            _context.HomePosts.Remove(post);
-            await _context.SaveChangesAsync();
+            base.Delete(post);
+            await SaveAsync();
         }
     }
 }

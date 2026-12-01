@@ -6,18 +6,16 @@ using ThirdSpace.Models.Marketplace;
 
 namespace ThirdSpace.Repositories
 {
-    public class ChatRepository : IChatRepository
+    public class ChatRepository : Repository<Chat>, IChatRepository
     {
-        private readonly ApplicationDbContext _context;
-
         public ChatRepository(ApplicationDbContext context)
+            : base(context)
         {
-            _context = context;
         }
 
         public async Task<List<Chat>> GetUserChatsAsync(string userId)
         {
-            return await _context.Chats
+            return await _dbSet
                 .AsNoTracking()
                 .Include(c => c.Listing)
                 .Include(c => c.Buyer)
@@ -29,9 +27,11 @@ namespace ThirdSpace.Repositories
                 .ToListAsync();
         }
 
-        public async Task<Chat?> GetByIdAsync(int chatId, string userId)
+        public async Task<Chat?> GetByIdAsync(
+            int chatId,
+            string userId)
         {
-            return await _context.Chats
+            return await _dbSet
                 .AsNoTracking()
                 .Include(c => c.Listing)
                 .Include(c => c.Buyer)
@@ -47,7 +47,7 @@ namespace ThirdSpace.Repositories
             string buyerId,
             string sellerId)
         {
-            return await _context.Chats
+            return await _dbSet
                 .FirstOrDefaultAsync(c =>
                     c.ListingId == listingId &&
                     c.BuyerId == buyerId &&
@@ -56,25 +56,62 @@ namespace ThirdSpace.Repositories
 
         public async Task<Chat> AddChatAsync(Chat chat)
         {
-            await _context.Chats.AddAsync(chat);
-            await _context.SaveChangesAsync();
+            await base.AddAsync(chat);
+
+            await SaveAsync();
 
             return chat;
         }
 
-        public async Task<List<ChatMessage>> GetMessagesAsync(int chatId)
+        public async Task<List<ChatMessage>> GetMessagesAsync(
+            int chatId)
         {
             return await _context.ChatMessages
                 .AsNoTracking()
                 .Where(m => m.ChatId == chatId)
                 .OrderBy(m => m.SentAt)
+                .ThenBy(m => m.Id)
                 .ToListAsync();
         }
 
         public async Task AddMessageAsync(ChatMessage message)
         {
             await _context.ChatMessages.AddAsync(message);
-            await _context.SaveChangesAsync();
+
+            await SaveAsync();
+        }
+
+
+        // COUNT ALL UNREAD INCOMING MESSAGES
+        public async Task<int> GetUnreadMessageCountAsync(
+            string userId)
+        {
+            return await _context.ChatMessages
+                .AsNoTracking()
+                .CountAsync(m =>
+                    !m.IsRead &&
+                    m.SenderId != userId &&
+                    (m.Chat.BuyerId == userId ||
+                     m.Chat.SellerId == userId));
+        }
+
+
+        // MARK INCOMING MESSAGES AS READ
+        public async Task MarkMessagesAsReadAsync(
+            int chatId,
+            string userId)
+        {
+            await _context.ChatMessages
+                .Where(m =>
+                    m.ChatId == chatId &&
+                    m.SenderId != userId &&
+                    !m.IsRead &&
+                    (m.Chat.BuyerId == userId ||
+                     m.Chat.SellerId == userId))
+                .ExecuteUpdateAsync(setters =>
+                    setters.SetProperty(
+                        m => m.IsRead,
+                        true));
         }
     }
 }
