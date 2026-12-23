@@ -1,0 +1,55 @@
+<div class="modal fade" id="postLikersModal" tabindex="-1" aria-labelledby="postLikersTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content bg-dark text-light border-secondary rounded-4">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title fw-semibold" id="postLikersTitle">People who liked this post</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" id="postLikersList">
+                <div class="p-4 text-secondary text-center">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Dropdowns must be able to open outside the post card. */
+    article.post-card,
+    article.explore-post-card {
+        overflow: visible !important;
+    }
+
+    .post-card .comment-bubble {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .comment-item > .flex-grow-1,
+    .comment-author-row > .flex-grow-1 {
+        min-width: 0;
+    }
+
+    .comment-author-row {
+        min-height: 27px;
+    }
+
+    .comment-author-row .dropdown {
+        flex-shrink: 0;
+    }
+
+    .comment-author-row .dropdown-toggle::after {
+        display: none;
+    }
+
+    .comment-item p {
+        overflow-wrap: anywhere;
+    }
+
+    article.post-card:has(.dropdown-menu.show),
+    article.explore-post-card:has(.dropdown-menu.show) {
+        position: relative;
+        z-index: 10;
+    }
+</style>
+
+<script src="~/js/post-interactions.js" asp-append-version="true"></script>

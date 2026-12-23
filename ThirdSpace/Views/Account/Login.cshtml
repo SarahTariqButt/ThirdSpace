@@ -1,4 +1,4 @@
-﻿@{
+@{
 	Layout = null;
 	ViewData["Title"] = "Log In";
 }
@@ -130,6 +130,7 @@
 							  method="post">
 
 							@Html.AntiForgeryToken()
+                                <input type="hidden" name="returnUrl" value="@(ViewData["ReturnUrl"])" />
 
 							<div asp-validation-summary="All"
 								 class="text-danger mb-3">
@@ -214,7 +215,7 @@
 				Connect and share with confidence.
 			</span>
 
-			<span>ThirdSpace · Your place to connect</span>
+			<span class="d-flex align-items-center gap-3">ThirdSpace · Your place to connect <a asp-area="Admin" asp-controller="Admin" asp-action="Login" class="link-secondary text-decoration-none">Administrator Login</a></span>
 
 		</footer>
 

@@ -1,4 +1,4 @@
-﻿
+
 using ThirdSpace.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -6,12 +6,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Caching.Memory;
 using System.Globalization;
 using ThirdSpace.Data;
 using ThirdSpace.Models;
 using ThirdSpace.Models.Marketplace;
 using ThirdSpace.ViewModels;
 using ThirdSpace.Hubs;
+using ThirdSpace.Helpers;
+using ThirdSpace.Repositories;
 
 namespace ThirdSpace.Controllers
 {
@@ -19,6 +22,7 @@ namespace ThirdSpace.Controllers
     public class MarketplaceController : Controller
     {
         private readonly IListingRepository _listingRepository;
+        private readonly IMemoryCache _cache;
         private readonly IChatRepository _chatRepository;
         private readonly ApplicationDbContext _context;
         private readonly UserManager<User> _users;
@@ -27,23 +31,24 @@ namespace ThirdSpace.Controllers
         private readonly IHubContext<NotificationHub> _notificationHubContext;
 
         public MarketplaceController(
-    ApplicationDbContext context,
-    UserManager<User> users,
-    IWebHostEnvironment environment,
-    IListingRepository listingRepository,
-    IChatRepository chatRepository,
-    IHubContext<ChatHub> chatHubContext,
-    IHubContext<NotificationHub> notificationHubContext)
+            ApplicationDbContext context,
+            UserManager<User> users,
+            IWebHostEnvironment environment,
+            IListingRepository listingRepository,
+            IMemoryCache cache,
+            IChatRepository chatRepository,
+            IHubContext<ChatHub> chatHubContext,
+            IHubContext<NotificationHub> notificationHubContext)
         {
             _context = context;
             _users = users;
             _environment = environment;
             _listingRepository = listingRepository;
+            _cache = cache;
             _chatRepository = chatRepository;
             _chatHubContext = chatHubContext;
             _notificationHubContext = notificationHubContext;
         }
-
 
         // BROWSE ALL LISTINGS
         public async Task<IActionResult> Index()
@@ -52,7 +57,6 @@ namespace ThirdSpace.Controllers
 
             return View(listings);
         }
-
 
         // SEARCH LISTINGS WITH SESSION AND AJAX
         [HttpGet]
@@ -83,7 +87,6 @@ namespace ThirdSpace.Controllers
                 Request.Query.ContainsKey("minPrice") ||
                 Request.Query.ContainsKey("maxPrice");
 
-
             // CLEAR SAVED SESSION FILTERS
             if (clearFilters)
             {
@@ -100,15 +103,11 @@ namespace ThirdSpace.Controllers
                 ModelState.Clear();
             }
 
-
             // RETRIEVE PREVIOUS FILTERS FROM SESSION
             else if (!hasFilters && !isAjax)
             {
-                query = session.GetString(
-                    prefix + "Query");
-
-                category = session.GetString(
-                    prefix + "Category");
+                query = session.GetString(prefix + "Query");
+                category = session.GetString(prefix + "Category");
 
                 minPrice = ReadSessionPrice(
                     session.GetString(prefix + "MinPrice"));
@@ -117,13 +116,11 @@ namespace ThirdSpace.Controllers
                     session.GetString(prefix + "MaxPrice"));
             }
 
-
             // PASS FILTERS TO THE VIEW
             ViewBag.Query = query;
             ViewBag.Category = category;
             ViewBag.MinPrice = minPrice;
             ViewBag.MaxPrice = maxPrice;
-
 
             // VALIDATE PRICE RANGE
             if (!ModelState.IsValid ||
@@ -137,9 +134,7 @@ namespace ThirdSpace.Controllers
                     "Please enter a valid price range.";
 
                 if (isAjax)
-                {
                     return BadRequest(errorMessage);
-                }
 
                 ModelState.AddModelError(
                     string.Empty,
@@ -148,7 +143,6 @@ namespace ThirdSpace.Controllers
                 return View(new List<Listing>());
             }
 
-
             // EXISTING DAPPER SEARCH
             var listings = await _listingRepository.SearchAsync(
                 query,
@@ -156,17 +150,11 @@ namespace ThirdSpace.Controllers
                 minPrice,
                 maxPrice);
 
-
             // SAVE FILTERS IN SESSION
             if (!clearFilters && (hasFilters || isAjax))
             {
-                session.SetString(
-                    prefix + "Query",
-                    query ?? "");
-
-                session.SetString(
-                    prefix + "Category",
-                    category ?? "");
+                session.SetString(prefix + "Query", query ?? "");
+                session.SetString(prefix + "Category", category ?? "");
 
                 session.SetString(
                     prefix + "MinPrice",
@@ -179,7 +167,6 @@ namespace ThirdSpace.Controllers
                         CultureInfo.InvariantCulture) ?? "");
             }
 
-
             // RETURN PARTIAL VIEW FOR AJAX
             if (isAjax)
             {
@@ -190,7 +177,6 @@ namespace ThirdSpace.Controllers
 
             return View(listings);
         }
-
 
         // CONVERT SESSION PRICE STRING TO DECIMAL
         private static decimal? ReadSessionPrice(string? value)
@@ -203,7 +189,6 @@ namespace ThirdSpace.Controllers
                 ? price
                 : null;
         }
-
 
         // LISTING DETAILS
         [HttpGet]
@@ -220,14 +205,12 @@ namespace ThirdSpace.Controllers
             return View(listing);
         }
 
-
         // CREATE LISTING PAGE
         [HttpGet]
         public IActionResult CreateListings()
         {
             return View(new MarketplaceListingInput());
         }
-
 
         // CREATE LISTING
         [HttpPost]
@@ -253,18 +236,24 @@ namespace ThirdSpace.Controllers
                 CreatedAt = DateTime.UtcNow
             };
 
-            listing.ImagePath = await SavePhoto(input.Photo);
+            try
+            {
+                listing.ImagePath = await SavePhoto(input.Photo);
+            }
+            catch (InvalidDataException ex)
+            {
+                ModelState.AddModelError(nameof(input.Photo), ex.Message);
+                return View(input);
+            }
 
-            _context.Listings.Add(listing);
-
-            await _context.SaveChangesAsync();
+            // Save through repository to invalidate Browse All cache.
+            await _listingRepository.AddAsync(listing);
 
             TempData["Success"] =
                 "Listing published successfully.";
 
             return RedirectToAction(nameof(YourListings));
         }
-
 
         // USER'S OWN LISTINGS
         [HttpGet]
@@ -280,7 +269,6 @@ namespace ThirdSpace.Controllers
 
             return View(listings);
         }
-
 
         // EDIT LISTING PAGE
         [HttpGet]
@@ -305,7 +293,6 @@ namespace ThirdSpace.Controllers
             });
         }
 
-
         // UPDATE LISTING
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -326,7 +313,6 @@ namespace ThirdSpace.Controllers
             if (!ModelState.IsValid)
             {
                 input.ExistingImagePath = listing.ImagePath;
-
                 return View(input);
             }
 
@@ -340,17 +326,27 @@ namespace ThirdSpace.Controllers
 
             if (input.Photo != null)
             {
-                listing.ImagePath =
-                    await SavePhoto(input.Photo);
+                try
+                {
+                    listing.ImagePath = await SavePhoto(input.Photo);
+                }
+                catch (InvalidDataException ex)
+                {
+                    input.ExistingImagePath = listing.ImagePath;
+                    ModelState.AddModelError(nameof(input.Photo), ex.Message);
+                    return View(input);
+                }
             }
 
             await _context.SaveChangesAsync();
+
+            // Refresh Browse All for every user.
+            InvalidateMarketplaceListingsCache();
 
             TempData["Success"] = "Listing updated.";
 
             return RedirectToAction(nameof(YourListings));
         }
-
 
         // CHANGE LISTING AVAILABILITY
         [HttpPost]
@@ -368,13 +364,15 @@ namespace ThirdSpace.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Refresh Browse All when listing availability changes.
+            InvalidateMarketplaceListingsCache();
+
             TempData["Success"] = inStock
                 ? "Listing is available again."
                 : "Listing marked as sold.";
 
             return RedirectToAction(nameof(YourListings));
         }
-
 
         // DELETE LISTING
         [HttpPost]
@@ -402,14 +400,14 @@ namespace ThirdSpace.Controllers
                 .ToListAsync();
 
             _context.ChatMessages.RemoveRange(messages);
-
             _context.Chats.RemoveRange(chats);
-
             _context.Listings.Remove(listing);
 
             await _context.SaveChangesAsync();
-
             await tx.CommitAsync();
+
+            // Remove deleted listing from Browse All cache.
+            InvalidateMarketplaceListingsCache();
 
             TempData["Success"] =
                 "Listing and its related conversations deleted.";
@@ -417,8 +415,6 @@ namespace ThirdSpace.Controllers
             return RedirectToAction(nameof(YourListings));
         }
 
-
-        // DISPLAY USER CHATS
         // DISPLAY USER CHATS
         [HttpGet]
         public async Task<IActionResult> Chats(int? id)
@@ -448,6 +444,7 @@ namespace ThirdSpace.Controllers
 
             return View(chats);
         }
+
         // MARK CHAT MESSAGES AS READ
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -489,17 +486,13 @@ namespace ThirdSpace.Controllers
 
             var listing = await _context.Listings
                 .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    l => l.Id == listingId);
+                .FirstOrDefaultAsync(l => l.Id == listingId);
 
             if (listing == null)
                 return NotFound();
 
             if (listing.SellerId == userId)
-            {
-                return BadRequest(
-                    "You cannot message yourself.");
-            }
+                return BadRequest("You cannot message yourself.");
 
             var chat = await _context.Chats
                 .FirstOrDefaultAsync(c =>
@@ -518,7 +511,6 @@ namespace ThirdSpace.Controllers
                 };
 
                 _context.Chats.Add(chat);
-
                 await _context.SaveChangesAsync();
             }
 
@@ -526,7 +518,6 @@ namespace ThirdSpace.Controllers
                 nameof(Chats),
                 new { id = chat.Id });
         }
-
 
         // AJAX AND SIGNALR: SEND CHAT MESSAGE
         [HttpPost]
@@ -542,10 +533,7 @@ namespace ThirdSpace.Controllers
                     .ToString() == "XMLHttpRequest";
 
             if (string.IsNullOrEmpty(userId))
-            {
                 return Challenge();
-            }
-
 
             // VERIFY CONVERSATION MEMBERSHIP
             var chat = await _chatRepository
@@ -564,7 +552,6 @@ namespace ThirdSpace.Controllers
 
                 return NotFound();
             }
-
 
             // VALIDATE MESSAGE
             if (string.IsNullOrWhiteSpace(content) ||
@@ -589,7 +576,6 @@ namespace ThirdSpace.Controllers
                     new { id = chatId });
             }
 
-
             // CREATE MESSAGE
             var message = new ChatMessage
             {
@@ -599,9 +585,9 @@ namespace ThirdSpace.Controllers
                 SentAt = DateTime.UtcNow
             };
 
-
             // SAVE MESSAGE IN SQL SERVER
             await _chatRepository.AddMessageAsync(message);
+
             // IDENTIFY MESSAGE RECIPIENT
             var recipientId = chat.BuyerId == userId
                 ? chat.SellerId
@@ -612,7 +598,6 @@ namespace ThirdSpace.Controllers
                 .Group($"User_{recipientId}")
                 .SendAsync("ChatNotificationsChanged");
 
-
             // PREPARE MESSAGE DATA FOR SIGNALR
             var messageData = new
             {
@@ -622,7 +607,6 @@ namespace ThirdSpace.Controllers
                 content = message.Content,
                 sentAt = message.SentAt
             };
-
 
             // SIGNALR: SEND MESSAGE TO BUYER AND SELLER
             await _chatHubContext.Clients
@@ -635,7 +619,6 @@ namespace ThirdSpace.Controllers
                     "ReceiveMessage",
                     messageData);
 
-
             // RETURN JSON FOR AJAX
             if (isAjax)
             {
@@ -646,13 +629,17 @@ namespace ThirdSpace.Controllers
                 });
             }
 
-
             // NORMAL FORM SUBMISSION FALLBACK
             return RedirectToAction(
                 nameof(Chats),
                 new { id = chatId });
         }
 
+        // INVALIDATE THE SHARED BROWSE ALL LISTINGS CACHE
+        private void InvalidateMarketplaceListingsCache()
+        {
+            _cache.Remove(ListingRepository.ListingsCacheKey);
+        }
 
         // VERIFY LISTING OWNERSHIP
         private Task<Listing?> OwnedListing(int id)
@@ -664,7 +651,6 @@ namespace ThirdSpace.Controllers
                     l.Id == id &&
                     l.SellerId == userId);
         }
-
 
         // VALIDATE UPLOADED IMAGE
         private void ValidatePhoto(IFormFile? photo)
@@ -704,42 +690,16 @@ namespace ThirdSpace.Controllers
             }
         }
 
-
         // SAVE UPLOADED IMAGE
         private async Task<string?> SavePhoto(IFormFile? photo)
         {
             if (photo == null)
                 return null;
 
-            var root = _environment.WebRootPath ??
-                Path.Combine(
-                    _environment.ContentRootPath,
-                    "wwwroot");
-
-            var directory = Path.Combine(
-                root,
-                "uploads",
+            return await ImageUploadHelper.SaveImageAsync(
+                photo,
+                _environment,
                 "marketplace");
-
-            Directory.CreateDirectory(directory);
-
-            var extension = Path
-                .GetExtension(photo.FileName)
-                .ToLowerInvariant();
-
-            var fileName =
-                $"{Guid.NewGuid():N}{extension}";
-
-            var fullPath = Path.Combine(
-                directory,
-                fileName);
-
-            await using var stream =
-                System.IO.File.Create(fullPath);
-
-            await photo.CopyToAsync(stream);
-
-            return $"~/uploads/marketplace/{fileName}";
         }
     }
 }

@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36301.6 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ThirdSpace", "ThirdSpace.csproj", "{1A3B3C23-0EA5-4CE0-B521-1D64875A44BC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ThirdSpace.Tests", "..\ThirdSpace.Tests\ThirdSpace.Tests.csproj", "{E98A9D2D-7E0A-4A58-96B2-9C0A9C10B2F1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{1A3B3C23-0EA5-4CE0-B521-1D64875A44BC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1A3B3C23-0EA5-4CE0-B521-1D64875A44BC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1A3B3C23-0EA5-4CE0-B521-1D64875A44BC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E98A9D2D-7E0A-4A58-96B2-9C0A9C10B2F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E98A9D2D-7E0A-4A58-96B2-9C0A9C10B2F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E98A9D2D-7E0A-4A58-96B2-9C0A9C10B2F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E98A9D2D-7E0A-4A58-96B2-9C0A9C10B2F1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

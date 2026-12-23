@@ -1,0 +1,11 @@
+ThirdSpace update - 23 December 2026
+
+Changes included:
+- Admin dashboard: removes Recent Posts and adds a real seven-day Platform Activity chart counting Home + Community posts from SQL Server.
+- Home, Explore, Communities feed/details: like count is a separate clickable control that opens a modal listing the users who liked the post.
+- View My Profile: uses the same post card interactions, including owner/Admin edit and delete, like counts/likers, and comments.
+- No database schema changes; no EF Core migration required.
+
+Modified files are listed in the accompanying changed-files archive.
+
+Validation: JavaScript syntax check passed with Node.js. A .NET build/test could not be run in this environment because the .NET SDK/runtime command is not installed. Please run `dotnet build` and `dotnet test` locally before committing/deploying.

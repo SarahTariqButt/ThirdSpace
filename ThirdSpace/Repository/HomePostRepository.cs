@@ -16,6 +16,9 @@ namespace ThirdSpace.Repositories
         {
             return await _dbSet
                 .Include(p => p.User)
+                .Include(p => p.Likes)
+                .Include(p => p.Comments)
+                    .ThenInclude(c => c.User)
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
         }

@@ -1,5 +1,9 @@
-﻿@{
+@using Microsoft.AspNetCore.Identity
+@using ThirdSpace.Models
+@inject UserManager<User> UserManager
+@{
     Layout = null;
+    var headerUser = await UserManager.GetUserAsync(User);
 }
 
 <!DOCTYPE html>
@@ -48,23 +52,30 @@
 
             <div class="dropdown">
 
-                <button class="btn btn-dark"
+                <button class="btn btn-dark rounded-circle p-1"
                         type="button"
                         data-bs-toggle="dropdown"
-                        aria-expanded="false">
-
-                    <i class="bi bi-person-circle fs-4"></i>
-
+                        aria-expanded="false"
+                        aria-label="Profile menu">
+                    @if (!string.IsNullOrWhiteSpace(headerUser?.ProfilePicture))
+                    {
+                        <img src="@Url.Content(headerUser.ProfilePicture)" alt="Profile picture" class="rounded-circle object-fit-cover" style="width:38px;height:38px;" />
+                    }
+                    else
+                    {
+                        <i class="bi bi-person-circle fs-3"></i>
+                    }
                 </button>
 
                 <ul class="dropdown-menu dropdown-menu-end">
 
                     <li>
                         <span class="dropdown-item-text text-info">
-                            @User.Identity?.Name
+                            @(headerUser?.Name ?? headerUser?.UserName ?? User.Identity?.Name)
                         </span>
                     </li>
 
+                    <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index"><i class="bi bi-person me-2"></i>View Profile</a></li>
                     <li>
                         <hr class="dropdown-divider" />
                     </li>

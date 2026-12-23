@@ -1,0 +1,64 @@
+@model ThirdSpace.ViewModels.EditCommentPageViewModel
+@{
+    ViewData["Title"] = "Edit Comment";
+    Layout = "_EditorLayout";
+    var backUrl = Url.IsLocalUrl(Model.ReturnUrl) ? Model.ReturnUrl : Url.Action("Index", "Home");
+}
+
+<section class="editor-card">
+    <header class="d-flex align-items-center justify-content-between border-bottom border-secondary p-3 p-md-4">
+        <div class="d-flex align-items-center gap-3">
+            <a href="@backUrl" class="btn btn-outline-secondary" aria-label="Back">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <h1 class="h4 fw-semibold mb-0">Edit Comment</h1>
+        </div>
+        <a href="@backUrl" class="btn btn-link link-secondary text-decoration-none" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+        </a>
+    </header>
+
+    <form asp-controller="Home" asp-action="SaveCommentPage" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="CommentId" type="hidden" />
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="p-3 p-md-4">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <span class="editor-avatar">
+                    <i class="bi bi-person-fill fs-5"></i>
+                    @if (!string.IsNullOrWhiteSpace(Model.AuthorAvatar))
+                    {
+                        <img src="@Url.Content(Model.AuthorAvatar)" alt="" onerror="this.remove()" />
+                    }
+                </span>
+                <div class="fw-semibold text-break">@(Model.AuthorName ?? "ThirdSpace User")</div>
+            </div>
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger"></div>
+            }
+            <label asp-for="Content" class="form-label fw-semibold">Your comment</label>
+            <textarea asp-for="Content" class="form-control" rows="5" maxlength="1000" required placeholder="Write a comment..."></textarea>
+            <span asp-validation-for="Content" class="text-danger small"></span>
+            <div class="small text-secondary text-end mt-2" id="characterCount"></div>
+        </div>
+
+        <footer class="border-top border-secondary d-flex flex-wrap gap-2 justify-content-end p-3 p-md-4">
+            <a href="@backUrl" class="btn btn-outline-secondary px-4">Cancel</a>
+            <button type="submit" class="btn btn-info fw-semibold px-4">Save Changes</button>
+        </footer>
+    </form>
+</section>
+
+@section Scripts {
+    <script>
+        (() => {
+            const input = document.getElementById("Content");
+            const count = document.getElementById("characterCount");
+            const update = () => count.textContent = input.value.length + " / 1000";
+            input.addEventListener("input", update);
+            update();
+        })();
+    </script>
+}

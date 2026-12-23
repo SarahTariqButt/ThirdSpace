@@ -1,0 +1,165 @@
+@model ThirdSpace.ViewModels.EditPostPageViewModel
+@{
+    ViewData["Title"] = "Edit Post";
+    Layout = "_EditorLayout";
+    var backUrl = Url.IsLocalUrl(Model.ReturnUrl) ? Model.ReturnUrl : Url.Action("Index", "Home");
+    var isCommunity = Model.PostType == "community";
+    var existingImage = string.IsNullOrWhiteSpace(Model.ExistingImagePath)
+        ? "" : Url.Content(Model.ExistingImagePath);
+}
+
+<section class="editor-card">
+    <header class="d-flex align-items-center justify-content-between border-bottom border-secondary p-3 p-md-4">
+        <div class="d-flex align-items-center gap-3">
+            <a href="@backUrl" class="btn btn-outline-secondary" aria-label="Back">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <h1 class="h4 fw-semibold mb-0">Edit Post</h1>
+        </div>
+        <a href="@backUrl" class="btn btn-link link-secondary text-decoration-none" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+        </a>
+    </header>
+
+    <form asp-controller="Home" asp-action="SavePostPage" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input asp-for="PostId" type="hidden" />
+        <input asp-for="PostType" type="hidden" />
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="p-3 p-md-4">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <span class="editor-avatar">
+                    <i class="bi bi-person-fill fs-5"></i>
+                    @if (!string.IsNullOrWhiteSpace(Model.AuthorAvatar))
+                    {
+                        <img src="@Url.Content(Model.AuthorAvatar)" alt="" onerror="this.remove()" />
+                    }
+                </span>
+                <div class="min-w-0">
+                    <div class="fw-semibold text-break">@(Model.AuthorName ?? "ThirdSpace User")</div>
+                    <small class="text-secondary">@(isCommunity ? "t/" + Model.CommunityName : "Home post")</small>
+                </div>
+            </div>
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger"></div>
+            }
+
+            @if (isCommunity)
+            {
+                <div class="mb-3">
+                    <label asp-for="Title" class="form-label fw-semibold">Title</label>
+                    <input asp-for="Title" class="form-control" maxlength="200" required />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="Body" class="form-label fw-semibold">Post text</label>
+                    <textarea asp-for="Body" class="form-control" rows="7" maxlength="10000" placeholder="Write your post..."></textarea>
+                    <span asp-validation-for="Body" class="text-danger small"></span>
+                </div>
+            }
+            else
+            {
+                <div class="mb-4">
+                    <label asp-for="Content" class="form-label fw-semibold">Post text</label>
+                    <textarea asp-for="Content" class="form-control" rows="4" maxlength="5000" placeholder="What's on your mind?"></textarea>
+                    <span asp-validation-for="Content" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Post image</label>
+                    <div id="imagePreviewPanel" class="mb-3" hidden="@(string.IsNullOrEmpty(existingImage))">
+                        <img id="imagePreview" src="@existingImage" alt="Post image preview" class="editor-preview" data-original="@existingImage" />
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <label for="ReplacementImage" class="btn btn-outline-light mb-0">
+                            <i class="bi bi-image me-2"></i><span id="imageButtonText">@(string.IsNullOrEmpty(existingImage) ? "Add image" : "Change image")</span>
+                        </label>
+                        <input asp-for="ReplacementImage" type="file" class="visually-hidden" accept=".jpg,.jpeg,.png,.webp" />
+                        <button type="button" id="removeImageButton" class="btn btn-outline-danger" hidden="@(string.IsNullOrEmpty(existingImage))">
+                            <i class="bi bi-trash me-1"></i>Remove image
+                        </button>
+                        <button type="button" id="undoImageButton" class="btn btn-link link-secondary" hidden>Undo</button>
+                        <input type="hidden" id="RemoveImage" name="RemoveImage" value="@(Model.RemoveImage ? "true" : "false")" />
+                    </div>
+                    <div class="small text-secondary mt-2">JPG, PNG or WEBP, up to 5 MB.</div>
+                    <span asp-validation-for="ReplacementImage" class="text-danger small"></span>
+                    <small id="imageError" class="text-danger" role="alert"></small>
+                </div>
+            }
+        </div>
+
+        <footer class="border-top border-secondary d-flex flex-wrap gap-2 justify-content-end p-3 p-md-4">
+            <a href="@backUrl" class="btn btn-outline-secondary px-4">Cancel</a>
+            <button type="submit" class="btn btn-info fw-semibold px-4">Save Changes</button>
+        </footer>
+    </form>
+</section>
+
+@section Scripts {
+    @if (!isCommunity)
+    {
+        <script>
+            (() => {
+                const input = document.getElementById("ReplacementImage");
+                const preview = document.getElementById("imagePreview");
+                const panel = document.getElementById("imagePreviewPanel");
+                const remove = document.getElementById("removeImageButton");
+                const undo = document.getElementById("undoImageButton");
+                const removed = document.getElementById("RemoveImage");
+                const error = document.getElementById("imageError");
+                const buttonText = document.getElementById("imageButtonText");
+                const original = preview.dataset.original;
+                let objectUrl = null;
+
+                function updateImage(src, changed) {
+                    if (objectUrl && objectUrl !== src) {
+                        URL.revokeObjectURL(objectUrl);
+                        objectUrl = null;
+                    }
+                    if (src) preview.src = src;
+                    else preview.removeAttribute("src");
+                    panel.hidden = !src;
+                    remove.hidden = !src;
+                    undo.hidden = !changed;
+                    buttonText.textContent = src ? "Change image" : "Add image";
+                }
+
+                function restore() {
+                    input.value = "";
+                    removed.value = "false";
+                    error.textContent = "";
+                    updateImage(original, false);
+                }
+
+                input.addEventListener("change", () => {
+                    const file = input.files[0];
+                    if (!file) return;
+                    if (!/\.(jpe?g|png|webp)$/i.test(file.name) || file.size > 5 * 1024 * 1024 || file.size === 0) {
+                        restore();
+                        error.textContent = "Choose a valid JPG, PNG or WEBP image under 5 MB.";
+                        return;
+                    }
+                    if (objectUrl) URL.revokeObjectURL(objectUrl);
+                    objectUrl = URL.createObjectURL(file);
+                    removed.value = "false";
+                    error.textContent = "";
+                    updateImage(objectUrl, true);
+                });
+
+                remove.addEventListener("click", () => {
+                    input.value = "";
+                    removed.value = original ? "true" : "false";
+                    updateImage("", !!original);
+                });
+
+                undo.addEventListener("click", restore);
+
+                if (removed.value === "true") updateImage("", !!original);
+                else updateImage(original, false);
+            })();
+        </script>
+    }
+}

@@ -1,0 +1,203 @@
+@model ThirdSpace.Areas.Admin.Controllers.AdminUserDetailsViewModel
+@{
+    ViewData["Title"] = "User Details";
+    var user = Model.User;
+    var hasProfilePicture = !string.IsNullOrWhiteSpace(user.ProfilePicture);
+}
+
+<div class="mb-4">
+    <a asp-action="Users" class="text-info text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to users
+    </a>
+    <h1 class="h3 fw-bold mt-3 mb-1">User Details</h1>
+    <p class="text-secondary mb-0">Account information and activity.</p>
+</div>
+
+<div class="admin-card p-4 mb-4">
+    <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+        <span class="position-relative rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center flex-shrink-0 overflow-hidden" style="width:64px;height:64px;">
+            <i class="bi bi-person-fill text-light fs-3"></i>
+            @if (hasProfilePicture)
+            {
+                <img src="@Url.Content(user.ProfilePicture!)" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" alt="" onerror="this.remove()" />
+            }
+        </span>
+
+        <div class="flex-grow-1">
+            <h2 class="h5 mb-1">@(user.UserName ?? "Unknown user")</h2>
+            <div class="text-secondary">@user.Email</div>
+        </div>
+
+        <span class="badge @(user.IsSuspended ? "text-bg-danger" : "text-bg-success")">
+            @(user.IsSuspended ? "Suspended" : "Active")
+        </span>
+    </div>
+
+    <dl class="row mb-0">
+        <dt class="col-sm-3 text-secondary">Full name</dt>
+        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(user.Name) ? "Not provided" : user.Name)</dd>
+
+        <dt class="col-sm-3 text-secondary">Username</dt>
+        <dd class="col-sm-9">@(user.UserName ?? "Not provided")</dd>
+
+        <dt class="col-sm-3 text-secondary">Email</dt>
+        <dd class="col-sm-9">@(user.Email ?? "Not provided")</dd>
+
+        <dt class="col-sm-3 text-secondary">Role</dt>
+        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(Model.Roles) ? "No role assigned" : Model.Roles)</dd>
+
+        <dt class="col-sm-3 text-secondary">Joined</dt>
+        <dd class="col-sm-9">@(user.JoinedAt.ToLocalTime().ToString("f"))</dd>
+
+        <dt class="col-sm-3 text-secondary">Bio</dt>
+        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(user.Bio) ? "Not provided" : user.Bio)</dd>
+        @if (user.IsSuspended)
+        {
+            <dt class="col-sm-3 text-secondary">Suspended on</dt>
+            <dd class="col-sm-9">@(user.SuspendedAt?.ToLocalTime().ToString("f") ?? "Not recorded")</dd>
+            <dt class="col-sm-3 text-secondary">Suspension reason</dt>
+            <dd class="col-sm-9">@(user.SuspensionReason ?? "No reason was recorded.")</dd>
+        }
+    </dl>
+
+    <div class="d-flex gap-2 mt-4">
+        @if (user.IsSuspended)
+        {
+            <form asp-action="Restore" asp-route-id="@user.Id" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-success">Restore account</button>
+            </form>
+        }
+        else if (user.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+        {
+            <form asp-action="Suspend"
+                  asp-route-id="@user.Id"
+                  method="post"
+                  data-confirm="Suspend this account? Existing content will be preserved.">
+                @Html.AntiForgeryToken()
+                <div class="mb-2" style="min-width:280px;max-width:520px;">
+                    <label for="reason" class="form-label">Reason shown to the user</label>
+                    <textarea id="reason" name="reason" class="form-control bg-dark text-light border-secondary" rows="2" maxlength="1000" placeholder="Explain why this account is being suspended."></textarea>
+                </div>
+                <button type="submit" class="btn btn-outline-danger">Suspend account</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="admin-card p-3 h-100">
+            <div class="text-secondary">Home posts</div>
+            <div class="fs-2 fw-bold">@Model.TotalHomePosts</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="admin-card p-3 h-100">
+            <div class="text-secondary">Community posts</div>
+            <div class="fs-2 fw-bold">@Model.TotalCommunityPosts</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="admin-card p-3 h-100">
+            <div class="text-secondary">Community memberships</div>
+            <div class="fs-2 fw-bold">@Model.TotalMemberships</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-6">
+        <div class="admin-card p-3 h-100">
+            <h3 class="h5">Recent Home posts</h3>
+            @if (!Model.HomePosts.Any())
+            {
+                <p class="text-secondary mb-0">No Home posts.</p>
+            }
+            else
+            {
+                @foreach (var post in Model.HomePosts)
+                {
+                    <div class="py-2 border-bottom border-secondary">
+                        <div>@post.Content</div>
+                        <small class="text-secondary">@(post.CreatedAt.ToLocalTime().ToString("g"))</small>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="admin-card p-3 h-100">
+            <h3 class="h5">Community posts</h3>
+            @if (!Model.CommunityPosts.Any())
+            {
+                <p class="text-secondary mb-0">No Community posts.</p>
+            }
+            else
+            {
+                @foreach (var post in Model.CommunityPosts)
+                {
+                    <div class="py-2 border-bottom border-secondary">
+                        <div class="fw-semibold">@post.Title</div>
+                        <div class="text-secondary">t/@post.Community?.Name</div>
+                        <small class="text-secondary">@(post.CreatedAt.ToLocalTime().ToString("g"))</small>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="admin-card p-3">
+            <h3 class="h5">Community memberships</h3>
+            @if (!Model.Memberships.Any())
+            {
+                <p class="text-secondary mb-0">No community memberships.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var membership in Model.Memberships)
+                    {
+                        <span class="badge text-bg-secondary">
+                            t/@membership.Community?.Name · @(membership.JoinedAt.ToLocalTime().ToString("dd MMM yyyy"))
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="admin-card p-3 mt-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h3 class="h5 mb-0">Suspension appeal history</h3>
+        <span class="badge text-bg-secondary">@Model.Appeals.Count records shown</span>
+    </div>
+    @if (!Model.Appeals.Any())
+    {
+        <p class="text-secondary mb-0">This user has not submitted any suspension appeals.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead><tr><th>Submitted</th><th>Subject</th><th>Status</th><th>Reviewed</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var appeal in Model.Appeals)
+                {
+                    <tr>
+                        <td class="text-nowrap">@appeal.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</td>
+                        <td>@appeal.Subject</td>
+                        <td><span class="badge @(appeal.Status == "Pending" ? "text-bg-warning" : appeal.Status == "Approved" ? "text-bg-success" : "text-bg-danger")">@appeal.Status</span></td>
+                        <td class="text-nowrap">@(appeal.ReviewedAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "—")</td>
+                        <td class="text-end"><a asp-area="Admin" asp-controller="Admin" asp-action="AppealDetails" asp-route-id="@appeal.Id" class="btn btn-sm btn-outline-info">View</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+

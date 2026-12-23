@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ThirdSpace.Models.Home.Post>
+@model IEnumerable<ThirdSpace.Models.Home.Post>
 
 @using ThirdSpace.Models
 @using ThirdSpace.Models.Home
@@ -153,6 +153,140 @@
         }
 
 
+
+        .post-social {
+            padding: 0 16px 15px;
+        }
+
+        .post-interaction-row {
+            display: flex;
+            border-top: 1px solid #343a40;
+            border-bottom: 1px solid #343a40;
+        }
+
+        .post-interaction-button {
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: #adb5bd;
+            padding: 11px 8px;
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+            transition: background .2s,color .2s;
+        }
+
+            .post-interaction-button:hover {
+                background: rgba(255,255,255,.045);
+                color: #fff;
+            }
+
+            .post-interaction-button.liked {
+                color: #ff4d75;
+            }
+
+            .post-interaction-button i {
+                font-size: 18px;
+            }
+
+            .post-interaction-button .interaction-count {
+                font-variant-numeric: tabular-nums;
+            }
+
+        .comments-list {
+            display: grid;
+            gap: 10px;
+            padding-top: 12px;
+        }
+
+        .comment-item {
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+        }
+
+        .comment-avatar {
+            width: 32px;
+            height: 32px;
+            flex: 0 0 32px;
+            border-radius: 50%;
+            background: #343a40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #adb5bd;
+        }
+
+            .comment-avatar img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+        .comment-bubble {
+            background: #292f35;
+            border-radius: 4px 14px 14px 14px;
+            padding: 8px 12px;
+            max-width: calc(100% - 42px);
+        }
+
+            .comment-bubble strong {
+                font-size: 12px;
+                color: #f1f3f5;
+            }
+
+            .comment-bubble p {
+                margin: 2px 0 0;
+                font-size: 13px;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                color: #d9dee2;
+            }
+
+        .comment-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 13px;
+            background: #171a1d;
+            border: 1px solid #3a4148;
+            border-radius: 24px;
+            padding: 4px 6px 4px 14px;
+        }
+
+            .comment-form:focus-within {
+                border-color: #0dcaf0;
+                box-shadow: 0 0 0 2px rgba(13,202,240,.12);
+            }
+
+            .comment-form input[type=text] {
+                flex: 1;
+                min-width: 0;
+                background: transparent;
+                border: 0;
+                outline: 0;
+                color: #fff;
+                padding: 7px 0;
+                font-size: 13px;
+            }
+
+            .comment-form button {
+                border: 0;
+                background: #0dcaf0;
+                color: #111;
+                border-radius: 50%;
+                width: 34px;
+                height: 34px;
+                display: grid;
+                place-items: center;
+            }
+
+                .comment-form button:disabled {
+                    opacity: .5;
+                }
         /* STORIES */
 
         .story-strip {
@@ -359,7 +493,6 @@
                 max-height: 400px;
             }
         }
-
     </style>
 
 </head>
@@ -400,8 +533,8 @@
                              alt="Profile picture"
                              class="rounded-circle"
                              style="width:35px;
-                                        height:35px;
-                                        object-fit:cover;" />
+                                            height:35px;
+                                            object-fit:cover;" />
                     }
                     else
                     {
@@ -810,7 +943,10 @@
                     {
                         @foreach (var post in Model)
                         {
-                            <article class="post-card">
+                            var isLiked = post.Likes.Any(l => l.UserId == currentUser?.Id);
+                            var likeCount = post.Likes.Count;
+                            var commentCount = post.Comments.Count;
+                            <article class="post-card" data-post-id="@post.Id">
 
                                 <div class="post-body">
 
@@ -835,15 +971,17 @@
                                             </span>
                                         }
 
-                                        <div>
-
+                                        <div class="flex-grow-1">
                                             <h6 class="post-author">@(post.User?.Name ?? post.User?.UserName ?? "Unknown User")</h6>
-
-                                            <time class="post-time"
-                                                  datetime="@DateTime.SpecifyKind(post.CreatedAt, DateTimeKind.Utc).ToString("O")">@post.CreatedAt.ToString("dd MMM yyyy, hh:mm tt") UTC</time>
-
+                                            <time class="post-time" datetime="@DateTime.SpecifyKind(post.CreatedAt, DateTimeKind.Utc).ToString("O")">@post.CreatedAt.ToString("dd MMM yyyy, hh:mm tt") UTC</time>
                                         </div>
-
+                                        @if (post.UserId == currentUser?.Id || User.IsInRole("Admin"))
+                                        {
+                                            <div class="dropdown ms-auto">
+                                                <button type="button" class="btn btn-link link-secondary p-1" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Post options"><i class="bi bi-three-dots-vertical fs-5"></i></button>
+                                                <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item edit-post" data-post-id="@post.Id" data-post-type="home" data-content="@post.Content">Edit</button></li><li><button type="button" class="dropdown-item text-danger delete-post" data-post-id="@post.Id" data-post-type="home">Delete</button></li></ul>
+                                            </div>
+                                        }
                                     </div>
 
 
@@ -866,6 +1004,107 @@
 
                                         </div>
                                     }
+
+                                </div>
+
+                                <div class="post-social"
+                                     data-post-id="@post.Id"
+                                     data-post-type="home">
+
+                                    @Html.AntiForgeryToken()
+
+                                    <!-- ONE ROW: LIKE COUNT AND COMMENT COUNT -->
+                                    <div class="post-interaction-row">
+
+                                        <button type="button"
+                                                class="post-interaction-button like-button @(isLiked ? "liked" : "")"
+                                                aria-pressed="@(isLiked ? "true" : "false")">
+                                            <i class="@(isLiked ? "bi bi-heart-fill" : "bi bi-heart")"></i>
+                                            <span>Like</span>
+                                        </button>
+                                        <button type="button" class="post-interaction-button show-likers" data-post-id="@post.Id" data-post-type="home" aria-label="See people who liked this post">
+                                            <span class="interaction-count like-count">@likeCount</span>
+                                            <span class="like-label">@(likeCount == 1 ? "Like" : "Likes")</span>
+                                        </button>
+
+                                        <button type="button"
+                                                class="post-interaction-button comment-toggle"
+                                                data-bs-toggle="collapse"
+                                                data-bs-target="#home-comments-@post.Id"
+                                                aria-expanded="false"
+                                                aria-controls="home-comments-@post.Id">
+
+                                            <i class="bi bi-chat"></i>
+                                            <span class="interaction-count comment-count">@commentCount</span>
+                                            <span class="comment-label">@(commentCount == 1 ? "Comment" : "Comments")</span>
+
+                                        </button>
+
+                                    </div>
+
+                                    <!-- COMMENTS ARE HIDDEN UNTIL COMMENTS IS CLICKED -->
+                                    <div class="collapse" id="home-comments-@post.Id">
+
+                                        <div class="pt-3">
+
+                                            <div class="comments-list">
+
+                                                @foreach (var comment in post.Comments.OrderBy(c => c.CreatedAt))
+                                                {
+                                                    <div class="comment-item" data-comment-id="@comment.Id">
+
+                                                        <div class="comment-avatar">
+                                                            @if (!string.IsNullOrWhiteSpace(comment.User?.ProfilePicture))
+                                                            {
+                                                                <img src="@Url.Content(comment.User.ProfilePicture)"
+                                                                     alt="@(comment.User?.Name ?? "User")" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <i class="bi bi-person-fill"></i>
+                                                            }
+                                                        </div>
+
+                                                        <div class="flex-grow-1">
+                                                            <div class="comment-bubble">
+                                                                <strong>@(comment.User?.Name ?? comment.User?.UserName ?? "User")</strong>
+                                                                <p>@comment.Content</p>
+                                                            </div>
+                                                            @if (comment.UserId == currentUser?.Id || User.IsInRole("Admin"))
+                                                            {
+                                                                <div class="dropdown d-inline-block ms-2">
+                                                                    <button type="button" class="btn btn-link link-secondary p-0" data-bs-toggle="dropdown" aria-label="Comment options"><i class="bi bi-three-dots-vertical"></i></button>
+                                                                    <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item edit-comment" data-comment-id="@comment.Id">Edit</button></li><li><button type="button" class="dropdown-item text-danger delete-comment" data-comment-id="@comment.Id">Delete</button></li></ul>
+                                                                </div>
+                                                            }
+                                                        </div>
+
+                                                    </div>
+                                                }
+
+                                            </div>
+
+                                            <form class="comment-form">
+                                                @Html.AntiForgeryToken()
+
+                                                <input type="hidden" name="postId" value="@post.Id" />
+                                                <input type="hidden" name="postType" value="home" />
+
+                                                <input type="text"
+                                                       name="content"
+                                                       maxlength="1000"
+                                                       placeholder="What's on your mind?"
+                                                       autocomplete="off"
+                                                       required />
+
+                                                <button type="submit" aria-label="Post comment">
+                                                    <i class="bi bi-send-fill"></i>
+                                                </button>
+                                            </form>
+
+                                        </div>
+
+                                    </div>
 
                                 </div>
 
@@ -931,7 +1170,7 @@
                                   id="postText"
                                   class="form-control mb-3"
                                   rows="4"
-                                  maxlength="2000"
+                                  maxlength="5000"
                                   placeholder="Write something..."></textarea>
 
                         <label for="postImages"
@@ -1284,9 +1523,10 @@
     <!-- BOOTSTRAP -->
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
+    <partial name="_PostInteractionsScripts" />
 
     <script>
+
 
         // FORMAT POST TIMES IN USER'S LOCAL TIMEZONE
 

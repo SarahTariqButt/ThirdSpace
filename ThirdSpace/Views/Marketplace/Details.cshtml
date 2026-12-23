@@ -1,0 +1,35 @@
+@model ThirdSpace.Models.Marketplace.Listing
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Listing Details";
+    var isMine = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == Model.SellerId;
+}
+<section class="editor-card p-4">
+    <a asp-controller="Marketplace" asp-action="Index" class="btn btn-outline-secondary mb-3"><i class="bi bi-arrow-left me-2"></i>Back to Marketplace</a>
+    @if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+    {
+        <img src="@Url.Content(Model.ImagePath)" alt="@Model.Title" class="editor-preview mb-3" />
+    }
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h1 class="h3 fw-bold mb-0">@Model.Title</h1>
+        <span class="badge @(Model.InStock ? "text-bg-success" : "text-bg-secondary")">@(Model.InStock ? "Available" : "Sold")</span>
+    </div>
+    <h2 class="h4 text-info mt-3">Rs. @(Model.Price.ToString("N2"))</h2>
+    <p class="text-secondary">@Model.Category · @Model.Condition · @Model.Location</p>
+    <p class="text-break" style="white-space:pre-wrap;">@Model.Description</p>
+    <div class="border-top border-secondary pt-3">
+        <span class="text-secondary">Seller:</span> @(Model.Seller?.Name ?? Model.Seller?.UserName ?? "ThirdSpace User")
+    </div>
+    @if (isMine)
+    {
+        <a asp-controller="Marketplace" asp-action="EditListing" asp-route-id="@Model.Id" class="btn btn-info mt-3">Edit Listing</a>
+    }
+    else if (Model.InStock)
+    {
+        <form asp-controller="Marketplace" asp-action="StartChat" method="post" class="mt-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="listingId" value="@Model.Id" />
+            <button class="btn btn-info" type="submit"><i class="bi bi-chat-dots me-2"></i>Chat with seller</button>
+        </form>
+    }
+</section>

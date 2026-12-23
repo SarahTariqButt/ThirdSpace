@@ -51,15 +51,29 @@
 
     <!-- CARD FOOTER -->
     <div class="card-footer bg-transparent border-secondary p-3 mt-auto">
+        @if (!Model.InStock)
+        {
+            <span class="badge text-bg-secondary mb-2">Sold</span>
+        }
 
         @if (isMine)
         {
-            <span class="small text-secondary">
-                <i class="bi bi-person-check me-1"></i>
-                Your listing
-            </span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-controller="Marketplace" asp-action="EditListing" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-info"><i class="bi bi-pencil me-1"></i>Edit</a>
+                <form asp-controller="Marketplace" asp-action="SetAvailability" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="inStock" value="@((!Model.InStock).ToString().ToLowerInvariant())" />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">@(Model.InStock ? "Mark sold" : "Mark available")</button>
+                </form>
+                <form asp-controller="Marketplace" asp-action="DeleteListing" method="post" class="d-inline" onsubmit="return confirm('Delete this listing and its related chats?');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete listing"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
         }
-        else
+        else if (Model.InStock)
         {
             <!-- START CHAT FROM PRODUCT CARD -->
             <form asp-controller="Marketplace"
@@ -150,7 +164,7 @@
                     Close
                 </button>
 
-                @if (!isMine)
+                @if (!isMine && Model.InStock)
                 {
                     <!-- START CHAT FROM PRODUCT DETAILS -->
                     <form asp-controller="Marketplace"

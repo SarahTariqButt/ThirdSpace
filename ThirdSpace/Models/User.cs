@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 
 namespace ThirdSpace.Models
 {
@@ -11,5 +11,11 @@ namespace ThirdSpace.Models
         public string? ProfilePicture { get; set; }
 
         public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
+
+        public bool IsSuspended { get; set; } = false;
+
+        public string? SuspensionReason { get; set; }
+
+        public DateTime? SuspendedAt { get; set; }
     }
 }

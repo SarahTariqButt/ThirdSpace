@@ -1,0 +1,124 @@
+@model ThirdSpace.Models.Home.Post
+
+@{
+    var currentUserId = User.FindFirst(
+        System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+    var isOwner = !string.IsNullOrEmpty(currentUserId) &&
+                  Model.UserId == currentUserId;
+
+    var hasContent = !string.IsNullOrWhiteSpace(Model.Content);
+    var hasImage = !string.IsNullOrWhiteSpace(Model.ImagePath);
+}
+
+<article class="post-card"
+         data-post-id="@Model.Id"
+         data-post-author-id="@Model.UserId">
+
+    <div class="post-body">
+
+        <!-- AUTHOR AND OWNER MENU -->
+        <div class="post-header">
+
+            @if (!string.IsNullOrWhiteSpace(Model.User?.ProfilePicture))
+            {
+                <img src="@Url.Content(Model.User.ProfilePicture)"
+                     alt="Profile picture"
+                     class="post-avatar" />
+            }
+            else
+            {
+                <span class="post-avatar-placeholder">
+                    <i class="bi bi-person-fill"></i>
+                </span>
+            }
+
+            <div class="post-header-main">
+
+                <h6 class="post-author">
+                    @(Model.User?.Name ?? Model.User?.UserName ?? "Unknown User")
+                </h6>
+
+                <time class="post-time"
+                      datetime="@DateTime.SpecifyKind(Model.CreatedAt, DateTimeKind.Utc).ToString("O")">
+                    @Model.CreatedAt.ToString("dd MMM yyyy, hh:mm tt") UTC
+                </time>
+
+            </div>
+
+            @if (isOwner)
+            {
+                <div class="dropdown post-menu">
+
+                    <button type="button"
+                            class="btn btn-sm post-menu-toggle"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-label="Post options">
+
+                        <i class="bi bi-three-dots-vertical"></i>
+
+                    </button>
+
+                    <ul class="dropdown-menu dropdown-menu-end">
+
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editPostModal"
+                                    data-post-id="@Model.Id"
+                                    data-post-content="@Model.Content"
+                                    data-post-image="@(hasImage ? Url.Content(Model.ImagePath!) : "")">
+
+                                <i class="bi bi-pencil-square me-2"></i>
+                                Edit Post
+
+                            </button>
+                        </li>
+
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item text-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#deletePostModal"
+                                    data-post-id="@Model.Id">
+
+                                <i class="bi bi-trash me-2"></i>
+                                Delete Post
+
+                            </button>
+                        </li>
+
+                    </ul>
+
+                </div>
+            }
+
+        </div>
+
+
+        <!-- POST CAPTION -->
+        @if (hasContent)
+        {
+            <p class="post-content">@Model.Content.Trim()</p>
+        }
+
+
+        <!-- POST IMAGE -->
+        @if (hasImage)
+        {
+            <div class="post-image-container">
+
+                <img src="@Url.Content(Model.ImagePath!)"
+                     alt="Post image"
+                     class="post-image"
+                     loading="lazy"
+                     onerror="(function(img){var container=img.closest('.post-image-container');var card=img.closest('.post-card');if(container){container.remove();}if(card&&!card.querySelector('.post-content')&&!card.querySelector('.post-image-container')){card.remove();}})(this)" />
+
+            </div>
+        }
+
+    </div>
+
+</article>

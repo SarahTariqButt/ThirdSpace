@@ -1,50 +1,85 @@
-﻿@model ThirdSpace.Models.Communities.Post
-
-<article class="card bg-dark text-light border-secondary rounded-4 mb-3">
-
-    <div class="card-body p-4">
-
-        <!-- Community, Author and Date -->
-        <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-
-            <i class="bi bi-person-circle fs-4 text-info"></i>
-
-            <a asp-controller="Communities"
-               asp-action="Details"
-               asp-route-id="@Model.CommunityId"
-               class="text-info fw-semibold text-decoration-none">
-
-                t/@(Model.Community?.Name ?? "Community")
-            </a>
-
-            <span class="text-secondary">·</span>
-
-            <span class="text-secondary small">
-                Posted by @(Model.User?.UserName ?? "Community Member")
-            </span>
-
-            <span class="text-secondary">·</span>
-
-            <span class="text-secondary small">
-                <i class="bi bi-clock me-1"></i>
-                @Model.CreatedAt.ToLocalTime().ToString("g")
-            </span>
-
+@model ThirdSpace.Models.Communities.Post
+@{
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var isLiked = Model.Likes.Any(l => l.UserId == currentUserId);
+    var collapseId = $"community-comments-{Model.Id}";
+    var canManagePost = Model.UserId == currentUserId || User.IsInRole("Admin");
+}
+<article class="card bg-dark text-light border-secondary rounded-4 shadow-sm">
+    <div class="card-body p-3 p-md-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            @if (!string.IsNullOrWhiteSpace(Model.User?.ProfilePicture))
+            {
+                <img src="@Url.Content(Model.User.ProfilePicture)" alt="Profile picture" class="rounded-circle object-fit-cover" width="44" height="44" />
+            }
+            else
+            {
+                <span class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:44px;height:44px;"><i class="bi bi-person-fill text-white fs-5"></i></span>
+            }
+            <div class="flex-grow-1">
+                <div class="fw-semibold">@(Model.User?.Name ?? Model.User?.UserName ?? "Community Member")</div>
+                <div class="text-secondary small">t/@Model.Community?.Name · @Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</div>
+            </div>
+            @if (canManagePost)
+            {
+                <div class="dropdown ms-auto">
+                    <button class="btn btn-link link-secondary p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Post options"><i class="bi bi-three-dots-vertical fs-5"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item edit-post" data-post-id="@Model.Id" data-post-type="community" data-title="@Model.Title" data-body="@Model.Body">Edit</button></li><li><button type="button" class="dropdown-item text-danger delete-post" data-post-id="@Model.Id" data-post-type="community">Delete</button></li></ul>
+                </div>
+            }
         </div>
-
-        <!-- Post Title -->
-        <h3 class="h5 fw-bold mb-3">
-            @Model.Title
-        </h3>
-
-        <!-- Post Body -->
+        <h3 class="h5 fw-semibold mb-2">@Model.Title</h3>
         @if (!string.IsNullOrWhiteSpace(Model.Body))
         {
-            <p class="text-secondary mb-0">
-                @Model.Body.Trim()
-            </p>
+            <p class="text-light mb-3 text-break">@Model.Body</p>
         }
-
+        <div class="post-interactions" data-post-id="@Model.Id" data-post-type="community">
+            @Html.AntiForgeryToken()
+            <div class="d-flex border-bottom border-secondary py-2">
+                <button type="button" class="btn flex-fill d-flex align-items-center justify-content-center gap-2 @(isLiked ? "text-danger" : "text-secondary") like-button" aria-pressed="@(isLiked ? "true" : "false")"><i class="bi @(isLiked ? "bi-heart-fill" : "bi-heart")"></i><span>Like</span></button>
+                <button type="button" class="btn btn-link flex-fill text-secondary text-decoration-none show-likers" data-post-id="@Model.Id" data-post-type="community"><span class="like-count">@Model.Likes.Count</span> <span class="like-label">@(Model.Likes.Count == 1 ? "Like" : "Likes")</span></button>
+                <button type="button" class="btn flex-fill d-flex align-items-center justify-content-center gap-2 text-secondary comment-toggle" data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="false"><i class="bi bi-chat"></i><span class="comment-count">@Model.Comments.Count</span><span class="comment-label">@(Model.Comments.Count == 1 ? "Comment" : "Comments")</span></button>
+            </div>
+            <div class="collapse" id="@collapseId">
+                <div class="pt-3">
+                    <div class="comments-list d-flex flex-column gap-3">
+                        @foreach (var comment in Model.Comments.OrderBy(c => c.CreatedAt))
+                        {
+                            <div class="d-flex align-items-start gap-2 comment-item" data-comment-id="@comment.Id">
+                                @if (!string.IsNullOrWhiteSpace(comment.User?.ProfilePicture))
+                                {
+                                    <img src="@Url.Content(comment.User.ProfilePicture)" alt="" class="rounded-circle object-fit-cover" width="36" height="36" />
+                                }
+                                else
+                                {
+                                    <span class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;"><i class="bi bi-person-fill text-white"></i></span>
+                                }
+                                <div class="flex-grow-1">
+                                    <div class="bg-secondary bg-opacity-10 rounded-4 px-3 py-2">
+                                        <div class="fw-semibold small">@(comment.User?.Name ?? comment.User?.UserName ?? "User")</div>
+                                        <p class="small mb-0 text-break">@comment.Content</p>
+                                    </div>
+                                    <div class="d-flex gap-3 ms-2 mt-1 align-items-center">
+                                        <span class="text-secondary small">@comment.CreatedAt.ToLocalTime().ToString("g")</span>
+                                        @if (comment.UserId == currentUserId || User.IsInRole("Admin"))
+                                        {
+                                            <div class="dropdown ms-auto">
+                                                <button type="button" class="btn btn-link link-secondary p-0" data-bs-toggle="dropdown" aria-label="Comment options"><i class="bi bi-three-dots-vertical"></i></button>
+                                                <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item edit-comment" data-comment-id="@comment.Id">Edit</button></li><li><button type="button" class="dropdown-item text-danger delete-comment" data-comment-id="@comment.Id">Delete</button></li></ul>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <form class="comment-form d-flex gap-2 align-items-center mt-3">
+                        @Html.AntiForgeryToken()
+                        <input name="content" type="text" maxlength="1000" required autocomplete="off" class="form-control bg-dark text-light border-secondary rounded-pill" placeholder="What's on your mind?" />
+                        <button type="submit" class="btn btn-info rounded-circle flex-shrink-0" aria-label="Post comment"><i class="bi bi-send-fill"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
-
 </article>

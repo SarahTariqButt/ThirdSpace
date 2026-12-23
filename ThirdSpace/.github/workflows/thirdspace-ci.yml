@@ -1,0 +1,27 @@
+name: ThirdSpace Build and Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+      - name: Restore
+        run: dotnet restore ThirdSpace/ThirdSpace.sln
+      - name: Build
+        run: dotnet build ThirdSpace/ThirdSpace.sln --configuration Release --no-restore
+      - name: Test
+        run: dotnet test ThirdSpace/ThirdSpace.sln --configuration Release --no-build
+      - name: Check browser script logic
+        run: node verification/check-client.mjs

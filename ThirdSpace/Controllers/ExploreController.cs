@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.SignalR;
 using ThirdSpace.Hubs;
 using Microsoft.AspNetCore.Authorization;
@@ -80,7 +80,9 @@ namespace ThirdSpace.Controllers
         {
             var query = _context.Set<HomePost>()
                 .Include(p => p.User)
-                .Where(p => p.ImagePath != null);
+                .Include(p => p.Likes).ThenInclude(l => l.User)
+                .Include(p => p.Comments).ThenInclude(c => c.User)
+                .Where(p => p.ImagePath != null || p.Content != null);
 
             if (!string.IsNullOrWhiteSpace(search))
             {

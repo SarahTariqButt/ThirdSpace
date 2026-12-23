@@ -1,0 +1,117 @@
+﻿@model ThirdSpace.Models.Home.Post
+
+@{
+    var postType = (string?)ViewData["PostType"] ?? "home";
+    var userId = (string?)ViewData["CurrentUserId"];
+    var isLiked = Model.Likes.Any(l => l.UserId == userId);
+    var likeCount = Model.Likes.Count;
+    var commentCount = Model.Comments.Count;
+}
+
+<div class="social-interactions"
+     data-post-id="@Model.Id"
+     data-post-type="@postType">
+
+    <div class="social-summary">
+        <span>
+            <i class="bi bi-heart-fill text-danger"></i>
+            <span class="like-count">@likeCount</span> likes
+        </span>
+
+        <button type="button" class="comment-toggle">
+            <span class="comment-count">@commentCount</span> comments
+        </button>
+    </div>
+
+    <div class="social-actions">
+
+        <button type="button"
+                class="social-action like-button @(isLiked ? "liked" : "")"
+                aria-pressed="@isLiked">
+
+            <i class="@(isLiked ? "bi bi-heart-fill" : "bi bi-heart")"></i>
+            <span>Like</span>
+        </button>
+
+        <button type="button"
+                class="social-action comment-toggle"
+                aria-expanded="false">
+
+            <i class="bi bi-chat"></i>
+            <span>Comment</span>
+        </button>
+
+        <button type="button" class="social-action" disabled>
+            <i class="bi bi-share"></i>
+            <span>Share</span>
+        </button>
+
+    </div>
+
+    <div class="comments-panel" hidden>
+
+        <div class="comments-list">
+
+            @foreach (var comment in Model.Comments.OrderBy(c => c.CreatedAt))
+            {
+                <div class="comment-item" data-comment-id="@comment.Id">
+
+                    <div class="comment-avatar">
+                        @if (!string.IsNullOrWhiteSpace(comment.User?.ProfilePicture))
+                        {
+                            <img src="@Url.Content(comment.User.ProfilePicture)"
+                                 alt="" />
+                        }
+                        else
+                        {
+                            <i class="bi bi-person-fill"></i>
+                        }
+                    </div>
+
+                    <div class="comment-content">
+
+                        <div class="comment-bubble">
+                            <strong>
+                                @(comment.User?.Name ?? comment.User?.UserName ?? "User")
+                            </strong>
+                            <p>@comment.Content</p>
+                        </div>
+
+                        <div class="comment-meta">
+                            <span>@comment.CreatedAt.ToLocalTime().ToString("g")</span>
+
+                            @if (comment.UserId == userId)
+                            {
+                                <button type="button"
+                                        class="delete-comment"
+                                        data-comment-id="@comment.Id">
+                                    Delete
+                                </button>
+                            }
+                        </div>
+
+                    </div>
+
+                </div>
+            }
+
+        </div>
+
+        <form class="comment-form">
+            @Html.AntiForgeryToken()
+
+            <input type="text"
+                   name="content"
+                   maxlength="1000"
+                   placeholder="What's on your mind?"
+                   autocomplete="off"
+                   required />
+
+            <button type="submit" aria-label="Post comment">
+                <i class="bi bi-send-fill"></i>
+            </button>
+        </form>
+
+    </div>
+
+</div>

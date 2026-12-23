@@ -1,0 +1,127 @@
+@model IEnumerable<ThirdSpace.Areas.Admin.Controllers.AdminUserRow>
+@{
+    ViewData["Title"] = "User Management";
+    var selectedStatus = (ViewBag.Status as string ?? "").Trim().ToLowerInvariant();
+    var searchValue = ViewBag.Search as string ?? "";
+}
+
+<h1 class="h3 fw-bold mb-1">User Management</h1>
+<p class="text-secondary mb-4">Search users, view account details, and manage account access.</p>
+
+<form method="get" asp-area="Admin" asp-controller="Admin" asp-action="Users" class="row g-2 mb-3" id="userFilterForm">
+    <div class="col-md-8">
+        <input
+            type="search"
+            name="search"
+            value="@searchValue"
+            class="form-control bg-dark text-light border-secondary"
+            placeholder="Search by name, username or email"
+            aria-label="Search users" />
+    </div>
+
+    <div class="col-md-2">
+        <select
+            name="status"
+            class="form-select bg-dark text-light border-secondary"
+            aria-label="Filter users by account status"
+            onchange="document.getElementById('userFilterForm').requestSubmit();">
+            <option value="" selected="@(selectedStatus == "" ? "selected" : null)">All accounts</option>
+            <option value="active" selected="@(selectedStatus == "active" ? "selected" : null)">Active</option>
+            <option value="suspended" selected="@(selectedStatus == "suspended" ? "selected" : null)">Suspended</option>
+        </select>
+    </div>
+
+    <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-info">
+            <i class="bi bi-search me-1"></i> Search
+        </button>
+    </div>
+</form>
+
+<div class="admin-card p-3 table-responsive">
+    <table class="table admin-table align-middle mb-0">
+        <thead>
+            <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Account status</th>
+                <th scope="col" class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr>
+                    <td colspan="3" class="text-center text-secondary py-4">
+                        No users found for the selected filters.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var row in Model)
+                {
+                    var hasProfilePicture = !string.IsNullOrWhiteSpace(row.User.ProfilePicture);
+
+                    <tr>
+                        <td>
+                            <a asp-action="UserDetails"
+                               asp-route-id="@row.User.Id"
+                               class="d-inline-flex align-items-center gap-3 text-decoration-none">
+                                <span class="position-relative rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center flex-shrink-0 overflow-hidden" style="width:38px;height:38px;">
+                                    <i class="bi bi-person-fill text-light"></i>
+                                    @if (hasProfilePicture)
+                                    {
+                                        <img src="@Url.Content(row.User.ProfilePicture!)" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" alt="" onerror="this.remove()" />
+                                    }
+                                </span>
+                                <span class="fw-semibold text-info">
+                                    @(string.IsNullOrWhiteSpace(row.User.UserName) ? "Unknown user" : row.User.UserName)
+                                </span>
+                            </a>
+                        </td>
+
+                        <td>
+                            <span class="badge @(row.User.IsSuspended ? "text-bg-danger" : "text-bg-success")">
+                                @(row.User.IsSuspended ? "Suspended" : "Active")
+                            </span>
+                        </td>
+
+                        <td class="text-end text-nowrap">
+                            <a asp-action="UserDetails"
+                               asp-route-id="@row.User.Id"
+                               class="btn btn-sm btn-outline-info">
+                                <i class="bi bi-person-lines-fill me-1"></i> Details
+                            </a>
+
+                            @if (row.User.IsSuspended)
+                            {
+                                <form asp-action="Restore"
+                                      asp-route-id="@row.User.Id"
+                                      method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-success">
+                                        Restore
+                                    </button>
+                                </form>
+                            }
+                            else if (row.User.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+                            {
+                                <form asp-action="Suspend"
+                                      asp-route-id="@row.User.Id"
+                                      method="post"
+                                      class="d-inline"
+                                      data-confirm="Suspend this account? Existing content will be preserved.">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        Suspend
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

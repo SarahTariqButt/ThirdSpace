@@ -17,5 +17,9 @@ namespace ThirdSpace.Models.Home
         public string UserId { get; set; } = string.Empty;
 
         public User User { get; set; } = null!;
+
+        public ICollection<PostLike> Likes { get; set; } = new List<PostLike>();
+
+        public ICollection<PostComment> Comments { get; set; } = new List<PostComment>();
     }
 }

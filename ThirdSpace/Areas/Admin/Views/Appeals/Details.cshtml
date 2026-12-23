@@ -1,0 +1,34 @@
+@model ThirdSpace.Models.AccountAppeal
+@{ ViewData["Title"] = "Review Appeal"; }
+<div class="mb-4"><a asp-action="Appeals" class="text-info text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to appeals</a><h1 class="h3 fw-bold mt-3 mb-1">Review Suspension Appeal</h1><p class="text-secondary mb-0">Read the user's request and record a decision.</p></div>
+@if (TempData["AppealMessage"] != null){<div class="alert alert-success">@TempData["AppealMessage"]</div>}@if (TempData["AppealError"] != null){<div class="alert alert-danger">@TempData["AppealError"]</div>}
+<div class="admin-card p-4 mb-4"><div class="d-flex justify-content-between flex-wrap gap-2"><div><h2 class="h5 mb-1">@(Model.User.Name ?? Model.User.UserName)</h2><div class="text-secondary">@Model.User.Email</div></div><span class="badge align-self-start @(Model.Status=="Pending"?"text-bg-warning":Model.Status=="Approved"?"text-bg-success":"text-bg-danger")">@Model.Status</span></div><hr class="border-secondary"/><div class="small text-secondary">Submitted @Model.SubmittedAt.ToLocalTime().ToString("f")</div><h3 class="h5 mt-3">@Model.Subject</h3><div class="rounded-3 p-3 mt-2" style="background:#12171b;white-space:pre-wrap">@Model.Message</div><div class="mt-4"><div class="small text-secondary">Suspended on</div><div>@(Model.User.SuspendedAt?.ToLocalTime().ToString("f") ?? "No suspension date recorded")</div><div class="small text-secondary mt-3">Suspension reason</div><div>@(Model.User.SuspensionReason ?? "No reason recorded")</div></div>@if(Model.ReviewedAt.HasValue){<hr class="border-secondary"/><div class="small text-secondary">Reviewed @Model.ReviewedAt.Value.ToLocalTime().ToString("f")</div><div class="mt-2"><strong>Administration response</strong><p class="mb-0">@Model.AdminResponse</p></div>}</div>
+@if(Model.Status=="Pending"){
+<div class="row g-3"><div class="col-lg-6"><form asp-action="ApproveAppeal" asp-route-id="@Model.Id" method="post" class="admin-card p-4 h-100">@Html.AntiForgeryToken()<h3 class="h5 text-success">Approve appeal</h3><p class="text-secondary small">Approving immediately restores the account and allows the user to sign in again.</p><label class="form-label" for="approveResponse">Response to user (optional)</label><textarea id="approveResponse" name="adminResponse" class="form-control bg-dark text-light border-secondary mb-3" rows="3" maxlength="2000" placeholder="Your appeal was approved..."></textarea><button class="btn btn-success w-100" type="submit">Approve and restore account</button></form></div><div class="col-lg-6"><form asp-action="RejectAppeal" asp-route-id="@Model.Id" method="post" class="admin-card p-4 h-100">@Html.AntiForgeryToken()<h3 class="h5 text-danger">Reject appeal</h3><p class="text-secondary small">The account will remain suspended. A response explaining the decision is required.</p><label class="form-label" for="rejectResponse">Reason for rejection</label><textarea id="rejectResponse" name="adminResponse" class="form-control bg-dark text-light border-secondary mb-3" rows="3" maxlength="2000" required></textarea><button class="btn btn-outline-danger w-100" type="submit">Reject appeal</button></form></div></div>
+}
+@{
+    var previousAppeals = ViewBag.UserAppealHistory as List<ThirdSpace.Models.AccountAppeal> ?? new List<ThirdSpace.Models.AccountAppeal>();
+}
+@if (previousAppeals.Any())
+{
+    <section class="admin-card p-4 mt-4">
+        <h2 class="h5 mb-3">Previous appeals from this user</h2>
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead><tr><th>Submitted</th><th>Subject</th><th>Status</th><th>Response</th></tr></thead>
+                <tbody>
+                @foreach (var previous in previousAppeals)
+                {
+                    <tr>
+                        <td class="text-nowrap">@previous.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                        <td><a asp-action="AppealDetails" asp-route-id="@previous.Id" class="link-info">@previous.Subject</a></td>
+                        <td>@previous.Status</td>
+                        <td>@(previous.AdminResponse ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+

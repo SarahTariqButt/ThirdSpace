@@ -1,9 +1,10 @@
-﻿
+
 using ThirdSpace.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using ThirdSpace.Data;
 using ThirdSpace.Models;
 using ThirdSpace.Models.Communities;
@@ -16,15 +17,18 @@ namespace ThirdSpace.Controllers
         private readonly ICommunityRepository _communityRepository;
         private readonly ApplicationDbContext _context;
         private readonly UserManager<User> _userManager;
+        private readonly IMemoryCache _cache;
 
         public CommunitiesController(
             ApplicationDbContext context,
             UserManager<User> userManager,
-            ICommunityRepository communityRepository)
+            ICommunityRepository communityRepository,
+            IMemoryCache cache)
         {
             _context = context;
             _userManager = userManager;
             _communityRepository = communityRepository;
+            _cache = cache;
         }
 
 
@@ -41,6 +45,10 @@ namespace ThirdSpace.Controllers
             var posts = await _context.Set<Post>()
                 .Include(p => p.User)
                 .Include(p => p.Community)
+                .Include(p => p.Likes)
+                    .ThenInclude(l => l.User)
+                .Include(p => p.Comments)
+                    .ThenInclude(c => c.User)
                 .Where(p => joinedIds.Contains(p.CommunityId))
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
@@ -54,8 +62,17 @@ namespace ThirdSpace.Controllers
         // COMMUNITY DETAILS
         public async Task<IActionResult> Details(int id)
         {
-            var community = await _communityRepository
-                .GetByIdAsync(id);
+            var community = await _context.Communities
+                .Include(c => c.Members)
+                .Include(c => c.Posts)
+                    .ThenInclude(p => p.User)
+                .Include(c => c.Posts)
+                    .ThenInclude(p => p.Likes)
+                        .ThenInclude(l => l.User)
+                .Include(c => c.Posts)
+                    .ThenInclude(p => p.Comments)
+                        .ThenInclude(c => c.User)
+                .FirstOrDefaultAsync(c => c.Id == id);
 
             if (community == null)
                 return NotFound();
@@ -135,6 +152,8 @@ namespace ThirdSpace.Controllers
             _context.CommunityPosts.Add(post);
 
             await _context.SaveChangesAsync();
+            _cache.Remove("ThirdSpace.Admin.DashboardStats");
+            _cache.Remove("ThirdSpace.Admin.CommunityList");
 
             return RedirectToAction(
                 "Details",
@@ -150,6 +169,10 @@ namespace ThirdSpace.Controllers
             var posts = await _context.Set<Post>()
                 .Include(p => p.User)
                 .Include(p => p.Community)
+                .Include(p => p.Likes)
+                    .ThenInclude(l => l.User)
+                .Include(p => p.Comments)
+                    .ThenInclude(c => c.User)
                 .Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
@@ -205,6 +228,7 @@ namespace ThirdSpace.Controllers
                 // SAVE MEMBERSHIP AND INVALIDATE CACHE
                 await _communityRepository
                     .AddMemberAsync(member);
+                _cache.Remove("ThirdSpace.Admin.CommunityList");
             }
 
             if (isAjax)
@@ -266,6 +290,7 @@ namespace ThirdSpace.Controllers
                 // REMOVE MEMBERSHIP AND INVALIDATE CACHE
                 await _communityRepository
                     .RemoveMemberAsync(member);
+                _cache.Remove("ThirdSpace.Admin.CommunityList");
             }
 
             if (isAjax)
@@ -337,6 +362,8 @@ namespace ThirdSpace.Controllers
             // SAVE COMMUNITY AND INVALIDATE CACHE
             await _communityRepository
                 .AddAsync(community);
+            _cache.Remove("ThirdSpace.Admin.DashboardStats");
+            _cache.Remove("ThirdSpace.Admin.CommunityList");
 
             return RedirectToAction(
                 "Details",

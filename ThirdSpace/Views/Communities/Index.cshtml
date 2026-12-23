@@ -32,7 +32,7 @@
 
     </div>
 
-    @if (Model.Any())
+    @if (Model != null && Model.Any())
     {
         <div class="d-flex flex-column gap-3">
 
@@ -68,3 +68,7 @@
     }
 
 </div>
+
+@section Scripts {
+    <partial name="_PostInteractionsScripts" />
+}

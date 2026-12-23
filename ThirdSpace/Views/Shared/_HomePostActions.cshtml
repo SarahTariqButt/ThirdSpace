@@ -1,0 +1,139 @@
+﻿@model ThirdSpace.Models.Home.Post
+
+@using ThirdSpace.Models
+
+@{
+    var currentUser = ViewBag.CurrentUser as User;
+    var isAdmin = ViewBag.IsAdmin is bool admin && admin;
+
+    var canManage = currentUser != null &&
+                    (Model.UserId == currentUser.Id || isAdmin);
+
+    var likes = Model.Likes?
+        .Where(l => l.User != null)
+        .OrderByDescending(l => l.CreatedAt)
+        .ToList()
+        ?? new List<ThirdSpace.Models.Home.PostLike>();
+
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="home-post-actions border-top border-secondary mt-3 pt-3">
+
+    @if (canManage)
+    {
+        <div class="d-flex justify-content-end mb-2">
+
+            <div class="dropdown">
+
+                <button class="btn btn-sm btn-dark border-secondary"
+                        type="button"
+                        data-bs-toggle="dropdown"
+                        aria-label="Post options">
+
+                    <i class="bi bi-three-dots-vertical"></i>
+
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end">
+
+                    <li>
+                        <a class="dropdown-item"
+                           asp-controller="Home"
+                           asp-action="EditPostPage"
+                           asp-route-postId="@Model.Id"
+                           asp-route-postType="home"
+                           asp-route-returnUrl="@returnUrl">
+
+                            <i class="bi bi-pencil me-2"></i>
+                            Edit Post
+
+                        </a>
+                    </li>
+
+                    <li>
+                        <button type="button"
+                                class="dropdown-item text-danger home-delete-post"
+                                data-post-id="@Model.Id">
+
+                            <i class="bi bi-trash me-2"></i>
+                            Delete Post
+
+                        </button>
+                    </li>
+
+                </ul>
+
+            </div>
+
+        </div>
+    }
+
+    <!-- LIKES COUNT -->
+
+    <div class="d-flex align-items-center gap-2 mb-3">
+
+        <span class="text-info">
+
+            <i class="bi bi-heart-fill"></i>
+
+        </span>
+
+        <strong class="text-light">
+
+            @likes.Count @(likes.Count == 1 ? "Like" : "Likes")
+
+        </strong>
+
+    </div>
+
+    <!-- PEOPLE WHO LIKED THIS POST -->
+    @if (likes.Any())
+    {
+        <div class="d-flex flex-column gap-2">
+
+            @foreach (var like in likes)
+            {
+                <div class="d-flex align-items-center gap-2">
+
+                    @if (!string.IsNullOrWhiteSpace(
+                                like.User?.ProfilePicture))
+                    {
+                        <img src="@Url.Content(like.User.ProfilePicture)"
+                             alt="Profile picture"
+                             class="rounded-circle"
+                             style="width:34px;height:34px;object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="rounded-circle bg-secondary d-flex align-items-center justify-content-center"
+                              style="width:34px;height:34px;">
+
+                            <i class="bi bi-person-fill"></i>
+
+                        </span>
+                    }
+
+                <span class="text-light small fw-semibold">
+
+                    @(like.User?.Name ??
+                                    like.User?.UserName ??
+                                    "ThirdSpace User")
+
+            </span>
+
+                </div>
+                }
+
+        </div>
+    }
+    else
+    {
+        <p class="text-secondary small mb-0">
+            No likes yet.
+        </p>
+    }
+
+    @Html.AntiForgeryToken()
+
+</div>

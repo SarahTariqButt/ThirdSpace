@@ -127,78 +127,22 @@
 @if (posts.Any())
 {
     <div class="d-flex flex-column gap-3">
-
         @foreach (var post in posts)
         {
-            <div class="card bg-dark text-light border-secondary rounded-4">
-
-                <div class="card-body p-4">
-
-                    <div class="d-flex align-items-center gap-2 mb-3">
-
-                        <i class="bi bi-person-circle fs-4 text-info"></i>
-
-                        <div>
-                            <div class="fw-semibold small">
-                                @(post.User?.UserName ?? "Community Member")
-                            </div>
-
-                            <div class="text-secondary small">
-                                @post.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <h3 class="h6 fw-bold mb-2">
-                        @post.Title
-                    </h3>
-
-                    @if (!string.IsNullOrWhiteSpace(post.Body))
-                    {
-                        <p class="text-secondary mb-0"
-                           style="white-space: pre-wrap; overflow-wrap: anywhere;">@post.Body</p>
-                    }
-
-                </div>
-
-            </div>
+            <partial name="_CommunityPostCard" model="post" />
         }
-
     </div>
 }
 else
 {
     <div class="card bg-dark border-secondary rounded-4">
-
         <div class="card-body text-center px-4 py-5">
-
             <i class="bi bi-chat-square-text fs-1 text-info"></i>
-
-            <h3 class="h5 fw-semibold mt-3 mb-2">
-                No posts yet
-            </h3>
-
-            <p class="text-secondary small mb-3">
-                Be the first to start a discussion in this community.
-            </p>
-
-            <a id="createPostLink"
-               asp-controller="Communities"
-               asp-action="CreatePost"
-               class="btn btn-info btn-sm fw-semibold px-3 @(isMember ? "" : "d-none")">
-
-                <i class="bi bi-plus-lg me-1"></i>
-                Create Post
-            </a>
-
-            <p id="joinToParticipate"
-               class="text-secondary small mb-0 @(isMember ? "d-none" : "")">
-                Join this community to participate.
-            </p>
-
+            <h3 class="h5 fw-semibold mt-3 mb-2">No posts yet</h3>
+            <p class="text-secondary small mb-3">Be the first to start a discussion in this community.</p>
+            <a id="createPostLink" asp-controller="Communities" asp-action="CreatePost" class="btn btn-info btn-sm fw-semibold px-3 @(isMember ? "" : "d-none")"><i class="bi bi-plus-lg me-1"></i>Create Post</a>
+            <p id="joinToParticipate" class="text-secondary small mb-0 @(isMember ? "d-none" : "")">Join this community to participate.</p>
         </div>
-
     </div>
 }
 
@@ -311,3 +255,7 @@ else
 
     });
 </script>
+
+@section Scripts {
+    <partial name="_PostInteractionsScripts" />
+}
